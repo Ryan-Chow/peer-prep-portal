@@ -20,7 +20,7 @@
 //          INVITE_ORGANIZER, ADMIN_ALERT_EMAIL (optional)
 
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { cors, json } from '../_shared/admin.ts';
+import { cors, json, VIEW_AS_REFUSAL, viewAsClaim } from '../_shared/admin.ts';
 import {
   actionLink, emailAdmins, esc, fmtDay, fmtShort, fmtTime, isE164, isLink, isSyntheticEmail, PORTAL_URL, relDay,
   renderReminder, sameSecret, secretKeys, sendEmail, serviceClient, signToken, smsProvider,
@@ -408,6 +408,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return json({ error: 'Missing bearer token.' }, 401);
+  if (viewAsClaim(token)) return json({ error: VIEW_AS_REFUSAL }, 403);
   const { data: caller, error: callerErr } = await admin.auth.getUser(token);
   if (callerErr || !caller?.user) return json({ error: 'Invalid or expired session.' }, 401);
   const { data: me } = await admin.from('profiles').select('id, display_name, username, role, active').eq('id', caller.user.id).maybeSingle();

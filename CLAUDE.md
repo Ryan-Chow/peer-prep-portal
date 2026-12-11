@@ -53,6 +53,8 @@ not there yet.
   - `send-session-invite`, `inbound-rsvp` (see Invites)
   - `complete-setup` (see Account setup)
 
+  `impersonate` is admin-only (see View as).
+
   SETUP.md has the deploy flags and secrets.
 
 ## Sidebar
@@ -357,6 +359,64 @@ Migration 015. An admin never sets or sees a PIN.
   token instead of a link.
 - `update-user` refuses a `pin`.
 
+## Home
+
+Tutors and tutees land on `route.name = 'home'`, the first sidebar item.
+Admins still land on Users. The tutee's old Dashboard is now "My Modules"
+(`dash`), and the next-session banner is gone from it.
+
+- **Hero card:** the next scheduled occurrence starting no earlier than 15
+  minutes ago. Times are in `Component.HOME_TZ` (America/Los_Angeles), via
+  `fmtSessionLA()` and `countdownText()`.
+- **Live updates:** `componentDidMount` redraws Home every 30 seconds, so the
+  countdown moves and the Join button turns green 15 minutes before the start.
+  Tutors can always open their own room; tutees can't until then.
+- **Missing link:** a tutor can add one inline on the session, optionally as
+  their default. `db.isInPerson()` tells an in-person session (location text)
+  apart from an online one without a link.
+- **Below the hero:** "Later this week" (the next 5 within 7 days). Tutors get
+  "Needs attention" (unconfirmed inside the confirm window, plus logs missing
+  from the last 30 days); this replaced the needs-confirmation card on My
+  Students. Tutees get "Assigned work" (3 unfinished, soonest due).
+- **Setup warnings** sit above the hero and can't be dismissed:
+  - no verified contact email: the verification flow
+    (`reminders.requestVerification`)
+  - a tutor with no default link: `updateMyMeetingLink` plus
+    `backfillMeetingLink`, which fills in their upcoming online sessions; the
+    webhook re-sends those invites
+
+  The Users tab shows the same email gap as a badge on each row.
+
+## View as (admin)
+
+Migration 016. The Development tab (admin only) lists active tutors and
+tutees. "View as" calls `impersonate`, which returns a 30-minute HS256 JWT
+signed with the legacy JWT secret (`IMPERSONATION_JWT_SECRET`), carrying
+`sub` = the target and `impersonated_by` = the admin. Every issuance is
+logged to `impersonation_log`.
+
+- **Client:**
+  - The token lives in this tab's sessionStorage (`ppa-view-as`).
+  - `supabaseClient.js` builds the client with `accessToken`, plus an `auth`
+    stand-in signed in as the target. The admin's own session stays in
+    localStorage, so Exit is a reload with no sign-in. Expiry exits on its own.
+  - Switch user goes back to the admin and asks again (`ppa-view-as-next`),
+    because a View-as token cannot mint another.
+  - The UI shows nothing of the admin except the banner.
+- **Writes are refused three times:**
+  - every RLS table has restrictive `<table>_view_as_ro_{i,u,d}` policies on
+    `is_viewing_as()`
+  - every table has the `zz_view_as_readonly` statement trigger, which
+    catches SECURITY DEFINER RPCs like `submit_answer`
+  - db.js swaps every mutation for a rejection
+
+  Buttons whose label writes (`Component.VIEW_AS_WRITE`) are greyed and say
+  "Read-only in view-as mode".
+- **Functions:** every one that takes a user's own token refuses a View-as
+  token (`viewAsClaim()` in `_shared/admin.ts`).
+- **A new table needs** both the policies and the trigger: re-run the DO
+  block at the end of 016.
+
 ## Conventions
 
 - Data-layer scripts belong in the real `<head>`, never in `<helmet>`.
@@ -366,7 +426,7 @@ Migration 015. An admin never sets or sees a PIN.
   `<sc-if value>`. HTML tags inside the template need the `sc-raw-` prefix
   (`sc-raw-table`, `sc-raw-td`, `sc-raw-select`, …).
 - Every RLS-enabled table gets a RESTRICTIVE `_active_only` policy (see
-  Accounts above).
+  Accounts above), and the View-as read-only policies and trigger (016).
 - Answer keys never reach a tutee's browser before they answer. Tutees read
   `problems_public` (no key) and get the key back through `revealed_answers`
   or the `submit_answer()` RPC.

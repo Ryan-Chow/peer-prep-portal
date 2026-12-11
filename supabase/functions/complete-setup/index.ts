@@ -23,7 +23,7 @@
 // Secrets: RESEND_API_KEY, REMINDER_SIGNING_SECRET, PORTAL_URL, REMINDER_FROM,
 //          TUTOR_EMAIL_DOMAIN, ALLOWED_ORIGIN
 
-import { cors, json } from '../_shared/admin.ts';
+import { cors, json, viewAsClaim } from '../_shared/admin.ts';
 import { actionLink, esc, isE164, isEmail, isLink, isSyntheticEmail, PORTAL_URL, sendEmail, serviceClient, signToken } from '../_shared/reminders.ts';
 import { emailSetupLink, hashToken, loginIdentifier, mintSetupLink, pinProblem, RESET_TTL_MS, SetupProfile, setupAddress } from '../_shared/setup.ts';
 
@@ -44,7 +44,7 @@ async function byToken(admin: Admin, token: string): Promise<Row | 'expired' | n
 
 async function byBearer(admin: Admin, req: Request): Promise<Row | null> {
   const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
-  if (!bearer || !bearer.includes('.')) return null;
+  if (!bearer || !bearer.includes('.') || viewAsClaim(bearer)) return null;
   const { data: caller } = await admin.auth.getUser(bearer);
   if (!caller?.user) return null;
   const { data } = await admin.from('profiles')

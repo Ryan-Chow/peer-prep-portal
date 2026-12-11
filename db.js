@@ -1379,6 +1379,32 @@
     if (error) { me.defaultMeetingLink = before; notify(); throw fail('updateMyMeetingLink', error); }
   }
 
+  // A place, not a way to join: what the session form calls "In person".
+  // "Zoom" or a pasted URL in location is an online session without a link.
+  function isInPerson(s) {
+    const loc = text(s.location).trim();
+    return !s.meetingLink && !!loc && !/^https?:\/\//i.test(loc) && !/^(zoom|google meet|meet|online)$/i.test(loc);
+  }
+
+  // The tutor's upcoming online sessions that have no link get this one.
+  // Each changed row reaches the sessions webhook, which re-sends its invites.
+  async function backfillMeetingLink(link) {
+    const next = text(link).trim();
+    const problem = meetingLinkProblem(next);
+    if (problem || !next) throw fail('backfillMeetingLink', { message: problem || 'Enter a link.' });
+    const now = Date.now();
+    const rows = Array.from(S.sessions.values()).filter((r) => r.tutorId === S.meId && r.start > now
+      && (r.status === 'scheduled' || r.status === 'needs_reschedule') && !r.meetingLink && !isInPerson(r));
+    if (!rows.length) return 0;
+    const before = rows.map((r) => Object.assign({}, r));
+    rows.forEach((r) => S.sessions.set(r.id, Object.assign({}, r, { meetingLink: next })));
+    notify();
+    const { error } = await sb.from('sessions').update({ meeting_link: next }).in('id', rows.map((r) => r.id));
+    if (error) { before.forEach((b) => S.sessions.set(b.id, b)); notify(); throw fail('backfillMeetingLink', error); }
+    remindersTouched();
+    return rows.length;
+  }
+
   async function linkStudent(studentId, tutorId) {
     const before = S.links.slice();
     S.links = S.links.filter((l) => l.tutee_id !== studentId);
@@ -2820,6 +2846,8 @@
     sendSetup: sendSetup,
     setupLink: setupLink,
     updateMyMeetingLink: updateMyMeetingLink,
+    backfillMeetingLink: backfillMeetingLink,
+    isInPerson: isInPerson,
     meetingLinkProblem: meetingLinkProblem,
     linkStudent: linkStudent,
     updateUser: updateUser,
@@ -2944,8 +2972,65 @@
     getAvailability: availabilityOf,
     addAvailability: addAvailability,
     removeAvailability: removeAvailability,
-    isAvailable: isAvailable
+    isAvailable: isAvailable,
+
+    viewAs: {
+      // While viewing: { user, admin, exp, people }; otherwise null.
+      current: () => (window.ppaViewAs ? { user: window.ppaViewAs.user, admin: window.ppaViewAs.admin, exp: window.ppaViewAs.exp, people: window.ppaViewAs.people } : null),
+      start: startViewAs,
+      exit: () => window.ppaViewAs && window.ppaViewAs.exit(),
+      switchTo: (id) => window.ppaViewAs && window.ppaViewAs.switchTo(id),
+      loadLog: loadViewAsLog,
+      log: () => viewAsLog
+    }
   };
+
+  // Admin only. Asks for a token, keeps it in this tab, and reloads into the
+  // other person's portal (supabaseClient.js picks it up). people is the
+  // Switch-user list, taken now because the viewed person's cache cannot see
+  // everyone.
+  async function startViewAs(userId) {
+    if (window.ppaViewAs) throw new Error('Leave View as first.');
+    const out = await callFn('impersonate', { user_id: userId }, 'Could not start View as');
+    const me = S.meId && S.users.get(S.meId);
+    const people = Array.from(S.users.values()).filter((u) => u.active && (u.role === 'tutor' || u.role === 'student'))
+      .map((u) => ({ id: u.id, name: u.name, role: u.role })).sort((a, b) => a.name.localeCompare(b.name));
+    sessionStorage.setItem('ppa-view-as', JSON.stringify({
+      token: out.token, exp: Date.parse(out.expires_at), user: out.user,
+      admin: me ? { id: me.id, name: me.name } : null, people: people
+    }));
+    window.location.replace(window.location.pathname + window.location.search);
+  }
+
+  let viewAsLog = [];
+  async function loadViewAsLog() {
+    const { data, error } = await sb.from('impersonation_log').select('*').order('started_at', { ascending: false }).limit(100);
+    if (error) throw fail('loadViewAsLog', error);
+    viewAsLog = (data || []).map((r) => ({
+      id: r.id, adminId: r.admin_id, targetId: r.target_id, adminName: text(r.admin_name), targetName: text(r.target_name),
+      targetRole: r.target_role, startedAt: msOrNull(r.started_at), expiresAt: msOrNull(r.expires_at), endedAt: msOrNull(r.ended_at)
+    }));
+    notify();
+    return viewAsLog;
+  }
+
+  // In View as nothing may be written. The server refuses anyway (016); this
+  // says so before the request instead of after it.
+  if (window.ppaViewAs) {
+    const refuse = () => Promise.reject(Object.assign(new Error('Read-only in view-as mode.'), { viewAs: true }));
+    ['createModule', 'updateModule', 'saveProblem', 'deleteProblem', 'setProblemsFlagged', 'rescanFigures', 'deleteProblems', 'deleteModule',
+      'assignModule', 'unassign', 'submitAnswer', 'createUser', 'sendSetup', 'setupLink', 'updateMyMeetingLink', 'backfillMeetingLink',
+      'linkStudent', 'updateUser', 'setUserActive', 'deleteUser', 'updateMyName', 'cacheImage', 'uploadImage', 'addErrorEntry',
+      'saveErrorComment', 'setErrorResolved', 'deleteErrorEntry', 'saveStudentProfile', 'saveSessionLog', 'deleteSessionLog',
+      'createSessions', 'updateSessions', 'setSessionStatus', 'confirmSession', 'requestReschedule', 'moveSession', 'deleteSession',
+      'addAvailability', 'removeAvailability'].forEach((k) => { if (typeof window.db[k] === 'function') window.db[k] = refuse; });
+    ['savePrefs', 'requestVerification', 'cancelPendingEmail', 'sendTest', 'resendInvite', 'saveSchedule', 'resend', 'runNow']
+      .forEach((k) => { if (typeof window.db.reminders[k] === 'function') window.db.reminders[k] = refuse; });
+    const describeLink = window.db.reminders.linkAction;
+    window.db.reminders.linkAction = (token, confirm) => (confirm ? refuse() : describeLink(token, confirm));
+    window.db.auth.completeSetup = refuse;
+    window.db.auth.forgotPin = refuse;
+  }
 
   // Start resolving the session now rather than waiting for the component to
   // mount, so a signed-in reload lands on the dashboard directly.

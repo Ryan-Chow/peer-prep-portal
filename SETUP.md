@@ -124,3 +124,18 @@ Tutees keep their own reminder time from Notifications.
   one is set.
 - **Existing tutors** should set their meeting room under Profile. The Users
   tab marks tutors without one with a red **No link**.
+
+# View as (migration 016)
+
+1. In the SQL editor, run `migrations/016_view_as.sql`. The root
+   `migration.sql` is a copy of it.
+2. Copy the legacy JWT secret: Dashboard → Project Settings → JWT Keys →
+   **Legacy JWT Secret**. Then run
+   `npx supabase secrets set IMPERSONATION_JWT_SECRET=<that secret>`.
+   View-as tokens are signed with it. They only work while that legacy secret
+   is still accepted, so don't revoke it.
+3. Run `npx supabase functions deploy impersonate`.
+4. Redeploy these functions so they refuse View-as tokens:
+   `create-user`, `update-user`, `delete-user`, `cache-image` and
+   `send-session-invite` (all through the shared admin check), plus
+   `notification-prefs`, `send-reminders` and `complete-setup`.

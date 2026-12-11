@@ -22,6 +22,21 @@ export function json(body: unknown, status = 200): Response {
   });
 }
 
+// The impersonated_by claim of a View-as token, read without checking the
+// signature. It is only ever used to refuse, so a forged one gains nothing.
+export function viewAsClaim(token: string): string | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')));
+    return typeof payload.impersonated_by === 'string' && payload.impersonated_by ? payload.impersonated_by : null;
+  } catch {
+    return null;
+  }
+}
+
+export const VIEW_AS_REFUSAL = 'Read-only in view-as mode.';
+
 export interface AdminCall {
   admin: SupabaseClient;
   callerId: string;
@@ -47,6 +62,7 @@ export async function requireAdmin(req: Request): Promise<AdminCall | Response> 
 
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return json({ error: 'Missing bearer token.' }, 401);
+  if (viewAsClaim(token)) return json({ error: VIEW_AS_REFUSAL }, 403);
 
   const admin = createClient(supabaseUrl, secretKey, { auth: { persistSession: false } });
 

@@ -13,7 +13,7 @@
 // Deploy:  supabase functions deploy notification-prefs
 // Secrets: RESEND_API_KEY, REMINDER_SIGNING_SECRET, PORTAL_URL, ALLOWED_ORIGIN
 
-import { cors, json } from '../_shared/admin.ts';
+import { cors, json, VIEW_AS_REFUSAL, viewAsClaim } from '../_shared/admin.ts';
 import { actionLink, esc, isEmail, isSyntheticEmail, PORTAL_URL, sendEmail, serviceClient, signToken } from '../_shared/reminders.ts';
 
 const DAY = 24 * 3600;
@@ -26,6 +26,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   if (!bearer) return json({ error: 'Missing bearer token.' }, 401);
+  if (viewAsClaim(bearer)) return json({ error: VIEW_AS_REFUSAL }, 403);
   const { data: caller, error: callerErr } = await admin.auth.getUser(bearer);
   if (callerErr || !caller?.user) return json({ error: 'Invalid or expired session.' }, 401);
   const { data: me } = await admin.from('profiles').select('id, display_name, username, active').eq('id', caller.user.id).maybeSingle();

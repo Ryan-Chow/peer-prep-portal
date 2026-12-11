@@ -17,11 +17,11 @@
      ten-minute cache: without this a returning tab can run a new index.html
      against an old db.js and call a function that does not exist yet. They
      move as one version because they are one layer. -->
-<script src="config.js?v=15"></script>
-<script src="supabaseClient.js?v=15"></script>
-<script src="importer.js?v=15"></script>
-<script src="db.js?v=15"></script>
-<script src="finance.js?v=15"></script>
+<script src="config.js?v=17"></script>
+<script src="supabaseClient.js?v=17"></script>
+<script src="importer.js?v=17"></script>
+<script src="db.js?v=17"></script>
+<script src="finance.js?v=17"></script>
 </head>
 <body>
 <x-dc>
@@ -511,6 +511,51 @@ textarea.input { min-height: 90px; resize: vertical; }
       .calc-grip { display: none; }
     }
 
+    /* ---- view as ---- */
+    .viewas-bar { position: sticky; top: 0; z-index: 40; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 20px; background: #3b1f5c; color: #fff; font-size: 14px; }
+    .viewas-text { flex: 1; min-width: 220px; }
+    .viewas-switch { max-width: 220px; padding: 4px 8px; font-size: 13px; }
+    .viewas-exit { background: #fff; color: #3b1f5c; border-color: #fff; padding: 4px 14px; font-weight: 600; }
+    .vw-ro { opacity: 0.45 !important; cursor: not-allowed !important; }
+
+    /* ---- home ---- */
+    .home-warn { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; margin-bottom: 14px; font-size: 14px; }
+    .home-warn-form { display: flex; gap: 8px; flex-wrap: wrap; }
+    .home-warn-form .input { flex: 1; min-width: 200px; max-width: 420px; background: #fff; }
+    .home-hero { display: flex; flex-direction: column; gap: 14px; padding: 26px 28px; margin-bottom: 24px; border-color: var(--color-accent); }
+    .home-eyebrow { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.6; }
+    .home-hero-main { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+    .home-name { font-family: var(--font-heading); font-size: 34px; font-weight: 600; line-height: 1.15; }
+    .home-sub { font-size: 15px; opacity: 0.7; margin-top: 4px; }
+    .home-when { text-align: right; }
+    .home-date { font-size: 17px; }
+    .home-countdown { font-size: 14px; margin-top: 2px; }
+    .home-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .home-chips:empty { display: none; }
+    .home-addlink { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--color-neutral-300); padding-top: 12px; }
+    .home-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--color-neutral-300); padding-top: 14px; }
+    .home-join { text-decoration: none; padding: 10px 22px; font-size: 15px; font-weight: 600; }
+    .home-place { font-size: 15px; }
+    .home-empty { align-items: center; text-align: center; padding: 40px 20px; border-color: var(--color-neutral-300); }
+    .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .home-row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--color-neutral-300); padding-top: 8px; }
+    .home-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; text-decoration: none; color: inherit; }
+    .home-row-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .home-row-when { font-size: 12px; opacity: 0.75; }
+    .home-row-join { padding: 4px 8px; display: inline-flex; }
+    .home-work-item { display: block; text-decoration: none; color: inherit; border-top: 1px solid var(--color-neutral-300); padding-top: 8px; }
+    /* A phone: the card takes the width, name over time, and the Join button
+       runs full width and stays in reach at the bottom of the card. */
+    @media (max-width: 640px) {
+      .home-hero { padding: 20px 16px 0; margin-left: -8px; margin-right: -8px; }
+      .home-empty { padding-bottom: 28px; }
+      .home-hero-main { flex-direction: column; align-items: flex-start; gap: 6px; }
+      .home-when { text-align: left; }
+      .home-name { font-size: 28px; }
+      .home-actions { position: sticky; bottom: 0; background: var(--color-bg, #fff); margin: 0 -16px; padding: 12px 16px 16px; z-index: 2; }
+      .home-join { width: 100%; text-align: center; box-sizing: border-box; order: -1; }
+    }
+
     /* ---- sidebar ----
        The classes live on <html> rather than on a wrapper, because the
        calculator layer is mounted outside the app shell and has to read the
@@ -793,6 +838,16 @@ textarea.input { min-height: 90px; resize: vertical; }
 <sc-if value="{{isApp}}" hint-placeholder-val="{{false}}">
   <div class="sb-mount">{{sidebarEl}}</div>
   <div class="app-main">
+  <sc-if value="{{hasViewAs}}" hint-placeholder-val="{{false}}">
+    <div class="viewas-bar" role="status">
+      <span class="viewas-text">Viewing as <b>{{vaName}}</b> ({{vaRole}}) · read-only <span style="opacity:0.75">· {{vaLeft}}</span></span>
+      <sc-raw-select class="input viewas-switch" aria-label="Switch user" value="" sc-camel-on-change="{{onVaSwitch}}">
+        <option value="">Switch user…</option>
+        <sc-for list="{{vaPeople}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+      </sc-raw-select>
+      <button type="button" class="btn viewas-exit" sc-camel-on-click="{{vaExit}}">Exit</button>
+    </div>
+  </sc-if>
   <div style="max-width:1060px;margin:0 auto;padding:28px 20px 80px;box-sizing:border-box">
     <sc-if value="{{hasFlash}}" hint-placeholder-val="{{false}}">
       <div class="flash" role="status" style="display:flex;gap:10px;align-items:center;border:1px solid #1f7a44;background:#e2f3e8;color:#155d33;padding:10px 14px;margin-bottom:18px;font-size:14px">
@@ -801,20 +856,181 @@ textarea.input { min-height: 90px; resize: vertical; }
       </div>
     </sc-if>
 
-    <sc-if value="{{sDash}}" hint-placeholder-val="{{false}}">
-      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Dashboard</div>
-      <h1 style="margin:4px 0 6px">Your modules</h1>
-      <p style="margin:0 0 24px;font-size:14px;opacity:0.65">Work through what your tutor assigned. Progress saves as you go.</p>
-      <sc-if value="{{hasNextSession}}" hint-placeholder-val="{{false}}">
-        <div class="card blueprint" style="margin-bottom:24px;display:flex;flex-direction:row;gap:12px;align-items:center;flex-wrap:wrap;border-color:var(--color-accent);background:var(--color-accent-100);cursor:pointer" sc-camel-on-click="{{nextSessionOpen}}">
-          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-          <span style="font-size:14px;flex:1;min-width:220px">{{nextSessionText}}</span>
-          <sc-if value="{{hasNextSessionLoc}}" hint-placeholder-val="{{false}}"><span class="tag tag-neutral">{{nextSessionLoc}}</span></sc-if>
-          <sc-if value="{{hasNextSessionJoin}}" hint-placeholder-val="{{false}}">
-            <a class="btn btn-primary next-join" href="{{nextSessionJoin}}" target="_blank" rel="noopener noreferrer" style="text-decoration:none" sc-camel-on-click="{{nextSessionJoinClick}}">Join session</a>
+    <sc-if value="{{sDev}}" hint-placeholder-val="{{false}}">
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Development</div>
+      <h1 style="margin:4px 0 6px">View as</h1>
+      <p style="margin:0 0 18px;font-size:14px;opacity:0.7;max-width:680px">See the portal exactly as a tutor or tutee does: their Home, Calendar, modules and error log. It is read-only (the database refuses every write) and lasts 30 minutes. Every View as is logged below.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <input class="input dev-search" type="search" placeholder="Search by name, email or username" style="flex:1;min-width:220px;max-width:380px" value="{{devQuery}}" sc-camel-on-change="{{onDevQuery}}">
+        <sc-raw-select class="input dev-role" style="max-width:160px" value="{{devRole}}" sc-camel-on-change="{{onDevRole}}">
+          <sc-for list="{{devRoleOpts}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+        </sc-raw-select>
+        <span style="font-size:13px;opacity:0.7;align-self:center">{{devCountText}}</span>
+      </div>
+      <sc-if value="{{devHasMsg}}" hint-placeholder-val="{{false}}"><p style="margin:0 0 12px;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{devMsg}}</p></sc-if>
+      <div style="overflow-x:auto;margin-bottom:28px">
+        <sc-raw-table class="table dev-table">
+          <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Role</sc-raw-th><sc-raw-th>Signs in as</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
+          <sc-raw-tbody>
+            <sc-for list="{{devPeople}}" as="d" hint-placeholder-count="4">
+              <sc-raw-tr>
+                <sc-raw-td>{{d.name}}</sc-raw-td><sc-raw-td>{{d.role}}</sc-raw-td><sc-raw-td class="text-muted">{{d.login}}</sc-raw-td>
+                <sc-raw-td style="text-align:right"><button type="button" class="btn btn-secondary dev-viewas" style="padding:2px 10px;font-size:12px" disabled="{{d.busy}}" sc-camel-on-click="{{d.view}}">View as</button></sc-raw-td>
+              </sc-raw-tr>
+            </sc-for>
+          </sc-raw-tbody>
+        </sc-raw-table>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h2 style="margin:0;font-size:18px;flex:1">View-as log</h2><button type="button" class="btn btn-ghost" sc-camel-on-click="{{devReload}}">Refresh</button></div>
+      <sc-if value="{{devLogEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;opacity:0.65">{{devLogEmptyText}}</p></sc-if>
+      <div style="overflow-x:auto">
+        <sc-raw-table class="table dev-log">
+          <sc-raw-thead><sc-raw-tr><sc-raw-th>Started</sc-raw-th><sc-raw-th>Admin</sc-raw-th><sc-raw-th>Viewed as</sc-raw-th><sc-raw-th>Ended</sc-raw-th></sc-raw-tr></sc-raw-thead>
+          <sc-raw-tbody>
+            <sc-for list="{{devLog}}" as="g" hint-placeholder-count="2">
+              <sc-raw-tr><sc-raw-td>{{g.started}}</sc-raw-td><sc-raw-td>{{g.admin}}</sc-raw-td><sc-raw-td>{{g.target}}</sc-raw-td><sc-raw-td>{{g.ended}}</sc-raw-td></sc-raw-tr>
+            </sc-for>
+          </sc-raw-tbody>
+        </sc-raw-table>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{sHome}}" hint-placeholder-val="{{false}}">
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Home</div>
+      <h1 style="margin:4px 0 20px">{{homeGreeting}}</h1>
+      <sc-if value="{{hWarnEmail}}" hint-placeholder-val="{{false}}">
+        <div class="home-warn home-warn-email" role="alert" style="border:1px solid #c9a227;background:#fff6d6;color:#4d3b00">
+          <sc-if value="{{hWarnEmailAsk}}" hint-placeholder-val="{{true}}">
+            <div style="font-weight:600">Add your email so you get session invites and reminders.</div>
+            <div class="home-warn-form">
+              <input class="input" type="email" sc-camel-auto-complete="email" placeholder="you@example.com" aria-label="Your email" value="{{hWarnEmailValue}}" sc-camel-on-change="{{onHWarnEmail}}">
+              <button type="button" class="btn btn-primary" disabled="{{hWarnBusy}}" sc-camel-on-click="{{hWarnEmailSave}}">Save</button>
+            </div>
           </sc-if>
+          <sc-if value="{{hWarnEmailSent}}" hint-placeholder-val="{{false}}">
+            <div><span style="font-weight:600">Check your inbox to verify.</span> {{hWarnEmailSentText}}</div>
+            <div style="display:flex;gap:14px;font-size:13px;flex-wrap:wrap">
+              <a href="#" sc-camel-on-click="{{hWarnEmailResend}}">Resend</a>
+              <a href="#" sc-camel-on-click="{{hWarnEmailChange}}">Use a different address</a>
+            </div>
+          </sc-if>
+          <sc-if value="{{hWarnEmailHasMsg}}" hint-placeholder-val="{{false}}"><div style="font-size:13px">{{hWarnEmailMsg}}</div></sc-if>
         </div>
       </sc-if>
+      <sc-if value="{{hWarnLink}}" hint-placeholder-val="{{false}}">
+        <div class="home-warn home-warn-link" role="alert" style="border:1px solid #c9a227;background:#fff6d6;color:#4d3b00">
+          <div style="font-weight:600">Add your Zoom or Meet link so students can join your sessions.</div>
+          <div class="home-warn-form">
+            <input class="input" type="url" placeholder="https://zoom.us/j/…" aria-label="Your meeting link" value="{{hWarnLinkValue}}" sc-camel-on-change="{{onHWarnLink}}">
+            <button type="button" class="btn btn-primary" disabled="{{hWarnBusy}}" sc-camel-on-click="{{hWarnLinkSave}}">Save</button>
+          </div>
+          <sc-if value="{{hWarnLinkHasMsg}}" hint-placeholder-val="{{false}}"><div style="font-size:13px">{{hWarnLinkMsg}}</div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{hHas}}" hint-placeholder-val="{{false}}">
+        <div class="card blueprint home-hero">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div class="home-eyebrow">Your next session</div>
+          <div class="home-hero-main">
+            <div class="home-who">
+              <div class="home-name">{{hName}}</div>
+              <sc-if value="{{hHasSub}}" hint-placeholder-val="{{false}}"><div class="home-sub">{{hSub}}</div></sc-if>
+            </div>
+            <div class="home-when">
+              <div class="home-date">{{hWhen}}</div>
+              <div class="home-countdown" style="{{hCountdownStyle}}">{{hCountdown}}</div>
+            </div>
+          </div>
+          <div class="home-chips">
+            <sc-if value="{{hConfirmed}}" hint-placeholder-val="{{false}}"><span class="tag home-confirmed" style="border:1px solid #1f7a44;background:#e2f3e8;color:#155d33">Confirmed &#10003;</span></sc-if>
+            <sc-if value="{{hCanConfirm}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-secondary home-confirm" style="padding:3px 12px;font-size:13px" disabled="{{hBusy}}" sc-camel-on-click="{{hConfirm}}">Confirm</button></sc-if>
+            <sc-if value="{{hHasRsvp}}" hint-placeholder-val="{{false}}"><span class="tag rsvp-chip" style="{{hRsvpStyle}}">{{hRsvpText}}</span></sc-if>
+            <sc-if value="{{hHasGroup}}" hint-placeholder-val="{{false}}"><span class="tag tag-neutral">Group session</span></sc-if>
+          </div>
+          <sc-if value="{{hHasErr}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{hErr}}</p></sc-if>
+          <sc-if value="{{hCanAddLink}}" hint-placeholder-val="{{false}}">
+            <div class="home-addlink">
+              <label for="home-link" style="font-size:13px">Add Zoom link</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input id="home-link" class="input" type="url" placeholder="https://zoom.us/j/…" style="flex:1;min-width:200px" value="{{hLink}}" sc-camel-on-change="{{onHLink}}">
+                <button type="button" class="btn btn-secondary" disabled="{{hBusy}}" sc-camel-on-click="{{hSaveLink}}">Save link</button>
+              </div>
+              <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" checked="{{hLinkDefault}}" sc-camel-on-change="{{onHLinkDefault}}">Also make this my default room</label>
+            </div>
+          </sc-if>
+          <div class="home-actions">
+            <sc-if value="{{hJoinOpen}}" hint-placeholder-val="{{false}}">
+              <a class="btn home-join" href="{{hJoinHref}}" target="_blank" rel="noopener noreferrer" style="{{hJoinStyle}}" title="{{hJoinTitle}}">Join session</a>
+            </sc-if>
+            <sc-if value="{{hJoinLocked}}" hint-placeholder-val="{{false}}">
+              <button type="button" class="btn home-join" disabled="{{hJoinLocked}}" style="background:#e4e4e7;color:#6b6b70;border-color:#d4d4d8;cursor:not-allowed" title="{{hJoinTitle}}">Join session</button>
+            </sc-if>
+            <sc-if value="{{hNoLink}}" hint-placeholder-val="{{false}}"><span class="tag home-nolink" style="border:1px solid #8a5a00;background:#fdf3dc;color:#5c3d00">No link yet</span></sc-if>
+            <sc-if value="{{hInPerson}}" hint-placeholder-val="{{false}}"><div class="home-place"><span style="opacity:0.6">In person · </span>{{hPlace}}</div></sc-if>
+            <sc-if value="{{hHasJoinNote}}" hint-placeholder-val="{{false}}"><span style="font-size:12px;opacity:0.65">{{hJoinNote}}</span></sc-if>
+            <span style="flex:1"></span>
+            <sc-if value="{{hCanLog}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-secondary home-log" sc-camel-on-click="{{hLog}}">{{hLogLabel}}</button></sc-if>
+            <sc-if value="{{hHasCal}}" hint-placeholder-val="{{false}}"><a class="home-cal" href="{{hCalHref}}" target="_blank" rel="noopener noreferrer" style="font-size:13px">Add to calendar</a></sc-if>
+            <a href="#" style="font-size:13px" sc-camel-on-click="{{hDetails}}">Details</a>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{hEmpty}}" hint-placeholder-val="{{false}}">
+        <div class="card blueprint home-hero home-empty">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div style="opacity:0.35">{{hEmptyIcon}}</div>
+          <div class="home-name" style="font-size:24px">No sessions scheduled</div>
+          <sc-if value="{{hCanSchedule}}" hint-placeholder-val="{{false}}"><a href="#" style="font-size:14px" sc-camel-on-click="{{hSchedule}}">Schedule one</a></sc-if>
+        </div>
+      </sc-if>
+      <div class="home-grid">
+        <div class="card blueprint" style="display:flex;flex-direction:column;gap:8px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div class="card-kicker">Later this week</div>
+          <sc-if value="{{hLaterEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;opacity:0.65">Nothing else in the next 7 days.</p></sc-if>
+          <sc-for list="{{hLater}}" as="l" hint-placeholder-count="3">
+            <div class="home-row">
+              <a href="#" class="home-row-main" sc-camel-on-click="{{l.open}}"><span class="home-row-name">{{l.name}}</span><span class="home-row-when">{{l.when}}</span></a>
+              <sc-if value="{{l.hasJoin}}" hint-placeholder-val="{{false}}"><a class="btn btn-ghost home-row-join" href="{{l.join}}" target="_blank" rel="noopener noreferrer" title="Join link" aria-label="Join link">{{l.icon}}</a></sc-if>
+            </div>
+          </sc-for>
+        </div>
+        <sc-if value="{{hIsTutor}}" hint-placeholder-val="{{false}}">
+          <div class="card blueprint home-attention" style="display:flex;flex-direction:column;gap:8px">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <div class="card-kicker">Needs attention</div>
+            <sc-if value="{{hAttnEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;opacity:0.65">Nothing needs you right now.</p></sc-if>
+            <sc-for list="{{hAttn}}" as="w" hint-placeholder-count="2">
+              <div class="home-row">
+                <a href="#" class="home-row-main" sc-camel-on-click="{{w.open}}"><span class="home-row-name">{{w.name}}</span><span class="home-row-when">{{w.when}} · <span style="{{w.whyStyle}}">{{w.why}}</span></span></a>
+                <button type="button" class="btn btn-ghost" style="padding:2px 10px;font-size:12px" disabled="{{w.busy}}" sc-camel-on-click="{{w.act}}">{{w.actLabel}}</button>
+              </div>
+            </sc-for>
+            <sc-if value="{{hAttnMore}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:12px;opacity:0.65">{{hAttnMoreText}}</p></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{hIsTutee}}" hint-placeholder-val="{{false}}">
+          <div class="card blueprint home-work" style="display:flex;flex-direction:column;gap:10px">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <div class="card-kicker">Assigned work</div>
+            <sc-if value="{{hWorkEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;opacity:0.65">{{hWorkEmptyText}}</p></sc-if>
+            <sc-for list="{{hWork}}" as="a" hint-placeholder-count="3">
+              <a href="#" class="home-work-item" sc-camel-on-click="{{a.openLink}}">
+                <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span style="font-weight:600">{{a.title}}</span><span style="font-size:12px;opacity:0.65;white-space:nowrap">Due {{a.dueText}}</span></div>
+                <div style="height:6px;border:1px solid var(--color-neutral-300);margin-top:6px"><div style="height:100%;background:var(--color-accent);width:{{a.pctW}}"></div></div>
+                <div style="font-size:12px;opacity:0.65;margin-top:4px">{{a.progressText}}</div>
+              </a>
+            </sc-for>
+            <a href="#" style="font-size:13px" sc-camel-on-click="{{hAllWork}}">All modules →</a>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{sDash}}" hint-placeholder-val="{{false}}">
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">My modules</div>
+      <h1 style="margin:4px 0 6px">Your modules</h1>
+      <p style="margin:0 0 24px;font-size:14px;opacity:0.65">Work through what your tutor assigned. Progress saves as you go.</p>
       <sc-if value="{{noAssignments}}" hint-placeholder-val="{{false}}"><p style="font-size:14px;opacity:0.65">Nothing assigned yet — your tutor will add modules here.</p></sc-if>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">
         <sc-for list="{{dashCards}}" as="a" hint-placeholder-count="3">
@@ -1112,22 +1328,6 @@ textarea.input { min-height: 90px; resize: vertical; }
         <div class="card blueprint" style="margin-bottom:24px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:#8c1d18">
           <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
           <span style="font-size:14px;color:#8c1d18">{{logBannerText}}</span>
-        </div>
-      </sc-if>
-      <sc-if value="{{hasNeedConfirm}}" hint-placeholder-val="{{false}}">
-        <div class="card blueprint need-confirm" style="margin-bottom:24px;display:flex;flex-direction:column;gap:10px;border-color:#b3261e">
-          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-          <div class="card-kicker" style="color:#8c1d18">Sessions needing confirmation</div>
-          <p style="margin:0;font-size:13px;opacity:0.75">{{needConfirmText}}</p>
-          <sc-for list="{{needConfirm}}" as="w" hint-placeholder-count="1">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--color-neutral-300);font-size:13px">
-              <a href="#" style="min-width:210px;text-decoration:none" sc-camel-on-click="{{w.open}}">{{w.when}}</a>
-              <span style="flex:1;min-width:120px">{{w.who}}</span>
-              <sc-if value="{{w.escalated}}" hint-placeholder-val="{{false}}"><span class="tag" style="border:1px solid #b3261e;background:#fbe5e3;color:#8c1d18">Unconfirmed</span></sc-if>
-              <button type="button" class="btn btn-primary" style="padding:2px 10px;font-size:12px" disabled="{{w.busy}}" sc-camel-on-click="{{w.confirm}}">Confirm</button>
-              <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{w.busy}}" sc-camel-on-click="{{w.reschedule}}">Need to reschedule</button>
-            </div>
-          </sc-for>
         </div>
       </sc-if>
       <div class="card blueprint" style="margin-bottom:24px;display:flex;flex-direction:column;gap:10px">
@@ -1578,7 +1778,7 @@ textarea.input { min-height: 90px; resize: vertical; }
           <sc-raw-tbody>
             <sc-for list="{{studentRows}}" as="r" hint-placeholder-count="4">
               <sc-raw-tr>
-                <sc-raw-td><span style="{{r.nameStyle}}">{{r.name}}</span><sc-if value="{{r.inactive}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral" style="margin-left:6px">Deactivated</span></sc-if></sc-raw-td>
+                <sc-raw-td><span style="{{r.nameStyle}}">{{r.name}}</span><sc-if value="{{r.inactive}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral" style="margin-left:6px">Deactivated</span></sc-if><sc-if value="{{r.noEmail}}" hint-placeholder-val="{{false}}"> <span class="tag tag-noemail" style="margin-left:6px;border:1px solid #8a5a00;background:#fdf3dc;color:#5c3d00" title="{{r.noEmailTitle}}">{{r.noEmailLabel}}</span></sc-if></sc-raw-td>
                 <sc-raw-td class="text-muted">{{r.email}}</sc-raw-td>
                 <sc-raw-td><sc-raw-select class="input" style="max-width:180px;padding:4px 8px" value="{{r.tutorId}}" aria-label="{{r.tutorAria}}" disabled="{{r.inactive}}" sc-camel-on-change="{{r.onLink}}">
                   <sc-for list="{{r.options}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
@@ -1604,7 +1804,7 @@ textarea.input { min-height: 90px; resize: vertical; }
           <sc-raw-tbody>
             <sc-for list="{{tutorRows}}" as="t" hint-placeholder-count="2">
               <sc-raw-tr>
-                <sc-raw-td><span style="{{t.nameStyle}}">{{t.name}}</span><sc-if value="{{t.inactive}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral" style="margin-left:6px">Deactivated</span></sc-if><sc-if value="{{t.noEmail}}" hint-placeholder-val="{{false}}"> <span class="tag tag-noemail" style="margin-left:6px;border:1px solid #b3261e;background:#fbe5e3;color:#8c1d18" title="No contact email: this tutor gets no email reminders">No email</span></sc-if></sc-raw-td>
+                <sc-raw-td><span style="{{t.nameStyle}}">{{t.name}}</span><sc-if value="{{t.inactive}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral" style="margin-left:6px">Deactivated</span></sc-if><sc-if value="{{t.noEmail}}" hint-placeholder-val="{{false}}"> <span class="tag tag-noemail" style="margin-left:6px;border:1px solid #8a5a00;background:#fdf3dc;color:#5c3d00" title="{{t.noEmailTitle}}">{{t.noEmailLabel}}</span></sc-if></sc-raw-td>
                 <sc-raw-td>{{t.username}}</sc-raw-td><sc-raw-td class="text-muted">{{t.contact}}</sc-raw-td>
                 <sc-raw-td style="font-size:12px;max-width:200px;word-break:break-all"><sc-if value="{{t.noLink}}" hint-placeholder-val="{{false}}"><span class="tag tag-nolink" style="border:1px solid #b3261e;background:#fbe5e3;color:#8c1d18" title="No default meeting link: sessions booked without one have no Join button">No link</span></sc-if><sc-if value="{{t.hasLink}}" hint-placeholder-val="{{true}}"><span class="text-muted">{{t.link}}</span></sc-if></sc-raw-td>
                 <sc-raw-td>{{t.count}}</sc-raw-td>
@@ -2490,6 +2690,17 @@ class Component extends DCLogic {
           if (at === 'login') this.setState({ login: this.blankLogin() });
           if (window.db.getSession(id)) { this.openLogLink(id); return; }
         }
+        // Back from View as: a Switch user carries on to the next person, an
+        // expiry says so.
+        if (me && me.role === 'admin' && !window.ppaViewAs) {
+          let next = '', note = '';
+          try {
+            next = sessionStorage.getItem('ppa-view-as-next') || ''; note = sessionStorage.getItem('ppa-view-as-note') || '';
+            sessionStorage.removeItem('ppa-view-as-next'); sessionStorage.removeItem('ppa-view-as-note');
+          } catch (e) { /* ignore */ }
+          if (next) { window.db.viewAs.start(next).catch((err) => this.setState({ flash: (err && err.message) || 'View as did not start.' })); }
+          if (note) this.setState({ flash: note });
+        }
         if (me && at === 'login') this.setState({ route: this.homeRoute(me.role), login: this.blankLogin() });
         else if (!me && at !== 'login') {
           // Signing out takes the calculator with it. Leaving it mounted would
@@ -2504,6 +2715,9 @@ class Component extends DCLogic {
       // Idempotent — db already kicked this off at load time.
       window.db.init();
       this.readHashLink();
+      // Signed in before we were listening (View as resolves at once).
+      const already = window.db.me();
+      if (already && this.state.route.name === 'login') this.setState({ route: this.homeRoute(already.role), login: this.blankLogin() });
     };
     boot();
     // Escape shuts the topmost thing that is open: the full-size figure first,
@@ -2514,11 +2728,41 @@ class Component extends DCLogic {
       else if (this.state.navOpen) { e.preventDefault(); this.setNavOpen(false); }
     };
     document.addEventListener('keydown', this._onKey);
+    // Home's countdown and the Join button's 15-minute switch move with the
+    // clock, not with data, so Home redraws itself every 30 seconds.
+    this._homeTick = setInterval(() => { if (this.state.route.name === 'home' && window.db && window.db.me()) this.forceUpdate(); }, 30000);
+    // View as: every button that would write is greyed, says why, and does
+    // nothing. The database refuses anyway; this is so the person sees it.
+    if (window.ppaViewAs) {
+      const mark = () => {
+        this._roFrame = 0;
+        document.querySelectorAll('button').forEach((b) => {
+          if (b.closest('.viewas-bar, .sb')) return;
+          const ro = Component.VIEW_AS_WRITE.test((b.innerText || '').trim());
+          if (ro && !b.classList.contains('vw-ro')) { b.classList.add('vw-ro'); b.setAttribute('aria-disabled', 'true'); b.title = 'Read-only in view-as mode'; }
+          else if (!ro && b.classList.contains('vw-ro')) { b.classList.remove('vw-ro'); b.removeAttribute('aria-disabled'); b.removeAttribute('title'); }
+        });
+      };
+      this._roObs = new MutationObserver(() => { if (!this._roFrame) this._roFrame = requestAnimationFrame(mark); });
+      this._roObs.observe(document.body, { childList: true, subtree: true, characterData: true });
+      this._roClick = (e) => {
+        const b = e.target && e.target.closest && e.target.closest('.vw-ro');
+        if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        this.setState({ flash: 'Read-only in view-as mode \u2014 nothing can be saved.' });
+      };
+      document.addEventListener('click', this._roClick, true);
+      mark();
+    }
     this._onHash = () => { if (window.db) this.readHashLink(); };
     window.addEventListener('hashchange', this._onHash);
   }
   componentWillUnmount() {
     if (this._kt) clearInterval(this._kt);
+    if (this._homeTick) clearInterval(this._homeTick);
+    if (this._roObs) this._roObs.disconnect();
+    if (this._roClick) document.removeEventListener('click', this._roClick, true);
+    if (this._homePrefsPoll) clearTimeout(this._homePrefsPoll);
     if (this._off) this._off();
     if (this._onKey) document.removeEventListener('keydown', this._onKey);
     if (this._onHash) window.removeEventListener('hashchange', this._onHash);
@@ -2527,7 +2771,7 @@ class Component extends DCLogic {
 
   // Admin is named explicitly so an unrecognised role can never fall through
   // into the admin console.
-  homeRoute(role) { return { name: role === 'tutor' ? 'students' : role === 'admin' ? 'users' : 'dash' }; }
+  homeRoute(role) { return { name: role === 'admin' ? 'users' : 'home' }; }
 
   // Reminder emails link here as #log=<session id> (sign in, then open that
   // session's log) or #action=<signed token> (session-action, signed in or
@@ -2675,7 +2919,7 @@ class Component extends DCLogic {
   }
 
   static VIEWER_HOME = {
-    dash:     { label: '\u2190 Dashboard',      route: 'dash' },
+    dash:     { label: '\u2190 My modules',     route: 'dash' },
     students: { label: '\u2190 My students',    route: 'students' },
     library:  { label: '\u2190 Module library', route: 'library' },
     assign:   { label: '\u2190 Assign',         route: 'assign' },
@@ -3274,7 +3518,10 @@ class Component extends DCLogic {
 
   // 24×24 stroke icons, drawn for this file. One string per <path>.
   static ICONS = {
+    home: ['M3 11l9-8 9 8', 'M5 9.5V21h14V9.5', 'M10 21v-6h4v6'],
     dash: ['M3 11l9-8 9 8', 'M5 9.5V21h14V9.5', 'M10 21v-6h4v6'],
+    video: ['M3 7h12v10H3z', 'M15 10.5l6-3.5v10l-6-3.5'],
+    code: ['M8 7l-5 5 5 5', 'M16 7l5 5-5 5', 'M13.5 4l-3 16'],
     calendar: ['M4 5h16v16H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
     errors: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M12 7.5v6', 'M12 16.5v.5'],
     students: ['M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8z', 'M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1', 'M16 3.3a4 4 0 0 1 0 7.4', 'M22 21v-1a6 6 0 0 0-4-5.6'],
@@ -3399,6 +3646,9 @@ class Component extends DCLogic {
     no_show:   { label: 'No-show',   bg: '#fbe5e3', edge: '#b3261e', fg: '#8c1d18' },
     needs_reschedule: { label: 'Needs new time', bg: '#fdf3dc', edge: '#8a5a00', fg: '#5c3d00' }
   };
+  static HOME_TZ = 'America/Los_Angeles';
+  // Buttons that write, by their label. View as greys these out.
+  static VIEW_AS_WRITE = /^(save|submit|check answer|confirm|create|delete|remove|unassign|assign\b|assign this|send|resend|reset pin|reactivate|deactivate|mark |mark$|completed$|no-show|cancel session|cancel this|can.t make it|need to reschedule|add to error log|add problem|add block|attach image|discard|undo|unflag|run now|schedule|import|upload|finish setup|copy setup|log session|finish log|edit log|save link)/i;
   static RSVP_STYLE = {
     ACCEPTED:  { label: 'Accepted', style: 'border:1px solid #1f7a44;color:#155d33;background:#e2f3e8' },
     TENTATIVE: { label: 'Maybe',    style: 'border:1px solid #8a5a00;color:#5c3d00;background:#fdf3dc' },
@@ -3474,6 +3724,32 @@ class Component extends DCLogic {
   }
 
   fmtClock(ms) { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  // Home's times are Pacific, the academy's zone, whatever the device says:
+  // "Monday, Dec 15 · 4:00–5:00 PM". short: "Tue Dec 16 · 4:00–5:00 PM".
+  // " PT" is added when the device is somewhere else.
+  fmtSessionLA(s, short) {
+    const tz = Component.HOME_TZ;
+    const part = (ms, o) => new Date(ms).toLocaleString('en-US', Object.assign({ timeZone: tz }, o));
+    const day = short ? part(s.start, { weekday: 'short' }) + ' ' + part(s.start, { month: 'short' }) + ' ' + part(s.start, { day: 'numeric' })
+      : part(s.start, { weekday: 'long' }) + ', ' + part(s.start, { month: 'short' }) + ' ' + part(s.start, { day: 'numeric' });
+    const clock = (ms) => part(ms, { hour: 'numeric', minute: '2-digit' });
+    const a = clock(s.start), b = clock(s.end);
+    const sameHalf = a.slice(-2) === b.slice(-2);
+    let local = '';
+    try { local = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { local = ''; }
+    return day + ' \u00b7 ' + (sameHalf ? a.slice(0, -3) : a) + '\u2013' + b + (local && local !== tz ? ' PT' : '');
+  }
+
+  // "in 2 days", "in 3 hours", "in 12 minutes", "starting now".
+  countdownText(start, now) {
+    const ms = start - (now || Date.now());
+    if (ms <= 60000) return 'starting now';
+    const n = (k, unit) => 'in ' + k + ' ' + unit + (k === 1 ? '' : 's');
+    if (ms < 3600000) return n(Math.ceil(ms / 60000), 'minute');
+    if (ms < 23.5 * 3600000) return n(Math.round(ms / 3600000), 'hour');
+    return n(Math.max(1, Math.round(ms / 86400000)), 'day');
+  }
+
   fmtStamp(ms) { return ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '\u2014'; }
 
   static REMINDER_STATUS = {
@@ -3972,7 +4248,7 @@ class Component extends DCLogic {
     const booting = db ? db.booting() : true;
     // A fourth: the PIN screen, from a setup link or for someone signed in
     // who has never chosen a PIN. It comes before everything else.
-    const guard = !!me && me.role !== 'admin' && me.pinSet === false;
+    const guard = !!me && me.role !== 'admin' && me.pinSet === false && !window.ppaViewAs;
     const onSetup = !booting && (!!st.setup || guard);
     const v = { isBooting: booting, isSetup: onSetup, isLogin: !booting && !me && !onSetup, isApp: !booting && !!me && !onSetup };
     // Decided at the bottom of this function, once the problem screen has said
@@ -4148,6 +4424,57 @@ class Component extends DCLogic {
     v.hasFlash = !!st.flash; v.flashText = st.flash;
     v.flashClose = () => this.setState({ flash: '' });
 
+    // ---- View as: the banner is the only sign of it ----
+    const VA = db.viewAs.current();
+    v.hasViewAs = !!VA;
+    if (VA) {
+      v.vaName = VA.user.name;
+      v.vaRole = VA.user.role === 'tutor' ? 'tutor' : 'tutee';
+      const left = Math.max(0, Math.round((VA.exp - Date.now()) / 60000));
+      v.vaLeft = left + ' min left';
+      v.vaPeople = (VA.people || []).filter((p) => p.id !== VA.user.id)
+        .map((p) => ({ id: p.id, label: p.name + ' (' + (p.role === 'tutor' ? 'tutor' : 'tutee') + ')' }));
+      v.onVaSwitch = (e) => { if (e.target.value) db.viewAs.switchTo(e.target.value); };
+      v.vaExit = () => db.viewAs.exit();
+    }
+
+    // ---- Development (admin): who to view as, and the log ----
+    if (route.name === 'dev' && me.role === 'admin' && !VA) {
+      const D = st.dev || {};
+      const setD = (patch) => this.setState({ dev: Object.assign({}, this.state.dev || {}, patch) });
+      if (this._devLogFor !== route) {
+        this._devLogFor = route;
+        db.viewAs.loadLog().catch((err) => setD({ logErr: (err && err.message) || 'The log could not be loaded. Has migration 016 been run?' }));
+      }
+      const q = String(D.query || '').trim().toLowerCase(), role = D.role || 'all';
+      const people = db.getUsers().filter((u) => u.active && (u.role === 'tutor' || u.role === 'student'))
+        .filter((u) => role === 'all' || u.role === role)
+        .filter((u) => !q || [u.name, u.email, u.username].some((x) => String(x || '').toLowerCase().indexOf(q) >= 0))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      v.devQuery = D.query || ''; v.onDevQuery = (e) => setD({ query: e.target.value });
+      v.devRole = role; v.onDevRole = (e) => setD({ role: e.target.value });
+      v.devRoleOpts = [['all', 'Everyone'], ['tutor', 'Tutors'], ['student', 'Tutees']].map(([id, label]) => ({ id: id, label: label }));
+      v.devCountText = people.length + (people.length === 1 ? ' person' : ' people');
+      v.devMsg = D.msg || D.logErr || ''; v.devHasMsg = !!v.devMsg;
+      v.devPeople = people.map((u) => ({
+        name: u.name, role: u.role === 'tutor' ? 'Tutor' : 'Tutee', login: u.role === 'tutor' ? u.username || '\u2014' : u.email || '\u2014',
+        busy: D.busy === u.id,
+        view: () => {
+          setD({ busy: u.id, msg: '' });
+          db.viewAs.start(u.id).catch((err) => setD({ busy: '', msg: (err && err.message) || 'View as did not start.' }));
+        }
+      }));
+      v.devReload = () => { setD({ logErr: '' }); db.viewAs.loadLog().catch((err) => setD({ logErr: (err && err.message) || 'The log could not be loaded.' })); };
+      const log = db.viewAs.log();
+      v.devLogEmpty = !log.length;
+      v.devLogEmptyText = 'Nobody has used View as yet.';
+      v.devLog = log.map((g) => ({
+        started: this.fmtStamp(g.startedAt), admin: g.adminName || 'Deleted account',
+        target: (g.targetName || 'Deleted account') + (g.targetRole ? ' (' + (g.targetRole === 'tutor' ? 'tutor' : 'tutee') + ')' : ''),
+        ended: g.endedAt ? this.fmtStamp(g.endedAt) : g.expiresAt && g.expiresAt < Date.now() ? 'Expired ' + this.fmtStamp(g.expiresAt) : 'Active'
+      }));
+    }
+
     // ---- app shell ----
     v.roleLabel = me.role === 'student' ? 'Student' : me.role === 'tutor' ? 'Tutor' : 'Admin';
     // A tutor reaches session logs through a tutee on My Students rather than
@@ -4167,10 +4494,10 @@ class Component extends DCLogic {
     // reviews any tutee's work, which a tutor does from My Students.
     // Past sessions a tutor has not yet marked completed or no-show.
     const unmarked = me.role === 'tutor' ? db.collapseSessions(db.sessionsNeedingStatus(me.id)).length : 0;
-    const linkDefs = me.role === 'student' ? [['Dashboard', 'dash', 'dash'], ['Calendar', 'calendar', 'calendar'], ['Error Log', 'errorLog', 'errors']]
-      : me.role === 'tutor' ? [['My Students', 'students', 'students'], ['Calendar', 'calendar', 'calendar', unmarked], ['Module Library', 'library', 'library'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Error Logs', 'errorLogs', 'errors']]
-      : [['Users', 'users', 'users'], ['Calendar', 'calendar', 'calendar'], ['Modules', 'modules', 'modules'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Import', 'import', 'import'], ['Flagged', 'flagged', 'flag', flaggedNow], ['Session Logs', 'adminLogs', 'logs'], ['Finance', 'finance', 'finance', overdueNow], ['Error Logs', 'errorLogs', 'errors']];
-    const activeOf = { calendar: 'calendar', dash: 'dash', students: 'students', profile: 'students', logs: 'students', library: 'library', assign: 'assign', results: 'results', users: 'users', modules: 'modules', editor: route.from === 'flagged' ? 'flagged' : 'modules', import: 'import', flagged: 'flagged', errorLog: 'errorLog', errorLogs: 'errorLogs', adminLogs: 'adminLogs', finance: 'finance' };
+    const linkDefs = me.role === 'student' ? [['Home', 'home', 'home'], ['My Modules', 'dash', 'library'], ['Calendar', 'calendar', 'calendar'], ['Error Log', 'errorLog', 'errors']]
+      : me.role === 'tutor' ? [['Home', 'home', 'home'], ['My Students', 'students', 'students'], ['Calendar', 'calendar', 'calendar', unmarked], ['Module Library', 'library', 'library'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Error Logs', 'errorLogs', 'errors']]
+      : [['Users', 'users', 'users'], ['Calendar', 'calendar', 'calendar'], ['Modules', 'modules', 'modules'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Import', 'import', 'import'], ['Flagged', 'flagged', 'flag', flaggedNow], ['Session Logs', 'adminLogs', 'logs'], ['Finance', 'finance', 'finance', overdueNow], ['Error Logs', 'errorLogs', 'errors'], ['Development', 'dev', 'code']];
+    const activeOf = { dev: 'dev', home: 'home', calendar: 'calendar', dash: 'dash', students: 'students', profile: 'students', logs: 'students', library: 'library', assign: 'assign', results: 'results', users: 'users', modules: 'modules', editor: route.from === 'flagged' ? 'flagged' : 'modules', import: 'import', flagged: 'flagged', errorLog: 'errorLog', errorLogs: 'errorLogs', adminLogs: 'adminLogs', finance: 'finance' };
     // Resolved up here because the nav needs to know where the viewer was
     // opened from; the screens below read the same object.
     const inViewer = route.name === 'module' || route.name === 'problem';
@@ -4178,7 +4505,7 @@ class Component extends DCLogic {
     // The log form is reached from two different tabs, so it lights whichever
     // one sent us there rather than picking one. The viewer lights the tab it
     // was opened from, for the same reason.
-    const activeTab = route.name === 'logForm' ? (route.from === 'adminLogs' ? 'adminLogs' : route.from === 'calendar' ? 'calendar' : 'students')
+    const activeTab = route.name === 'logForm' ? (route.from === 'adminLogs' ? 'adminLogs' : route.from === 'calendar' ? 'calendar' : route.from === 'home' ? 'home' : 'students')
       : inViewer ? (ctx ? ctx.from : 'dash')
       : activeOf[route.name];
     v.sidebarEl = this.renderSidebar(me,
@@ -4191,6 +4518,8 @@ class Component extends DCLogic {
 
     // Both viewer screens need a context; a route the caller may not see, or
     // one whose data has gone, shows nothing rather than half a screen.
+    v.sHome = route.name === 'home' && me.role !== 'admin';
+    v.sDev = route.name === 'dev' && me.role === 'admin' && !db.viewAs.current();
     v.sDash = route.name === 'dash'; v.sModule = route.name === 'module' && !!ctx; v.sProblem = route.name === 'problem' && !!ctx;
     v.sStudents = route.name === 'students'; v.sLibrary = route.name === 'library';
     v.sAssign = route.name === 'assign'; v.sResults = route.name === 'results';
@@ -4526,10 +4855,12 @@ class Component extends DCLogic {
       });
     };
 
-    if (v.sDash) {
-      // A module can vanish under an assignment (admin deletes it, or the row
-      // has not been cached yet), so drop cards we cannot render.
-      const as = db.getAssignments(me.id).filter((a) => db.getModule(a.moduleId));
+    // A module can vanish under an assignment (admin deletes it, or the row
+    // has not been cached yet), so drop cards we cannot render. Home shows
+    // the first few of the same cards.
+    const myAssignments = () => (me.role === 'student' ? db.getAssignments(me.id).filter((a) => db.getModule(a.moduleId)) : []);
+    if (v.sDash || v.sHome) {
+      const as = myAssignments();
       v.noAssignments = as.length === 0;
       v.dashCards = as.map((a) => {
         const m = db.getModule(a.moduleId), pr = db.getProgress(a.id), t = db.getUser(a.tutorId);
@@ -4542,7 +4873,9 @@ class Component extends DCLogic {
           overdue: a.due < todayISO && pr.answered < pr.total,
           done: pr.total > 0 && pr.answered === pr.total,
           tutorName: t ? t.name : '\u2014',
-          open: go('module', { assignmentId: a.id })
+          open: go('module', { assignmentId: a.id }),
+          openLink: goE('module', { assignmentId: a.id }),
+          due: a.due
         };
       });
     }
@@ -4859,14 +5192,15 @@ class Component extends DCLogic {
       const G = st.slog, tutee = db.getUser(G.tuteeId);
       const setG = (patch) => this.setState({ slog: Object.assign({}, this.state.slog, patch) });
       const fg = (key) => (e) => setG({ [key]: e.target.value, err: '' });
-      const from = ['adminLogs', 'logs', 'calendar'].indexOf(route.from) >= 0 ? route.from : 'students';
+      const from = ['adminLogs', 'logs', 'calendar', 'home'].indexOf(route.from) >= 0 ? route.from : 'students';
       const back = from === 'adminLogs' ? { name: 'adminLogs' }
+        : from === 'home' ? { name: 'home' }
         : from === 'logs' ? { name: 'logs', tuteeId: G.tuteeId }
         : from === 'calendar' ? { name: 'calendar' }
         : { name: 'students' };
       const leave = () => this.setState({ route: back, slog: null });
       v.lfBack = (e) => { if (e && e.preventDefault) e.preventDefault(); leave(); };
-      v.lfBackLabel = from === 'students' ? '\u2190 My students' : from === 'calendar' ? '\u2190 Calendar' : '\u2190 Session logs';
+      v.lfBackLabel = from === 'students' ? '\u2190 My students' : from === 'calendar' ? '\u2190 Calendar' : from === 'home' ? '\u2190 Home' : '\u2190 Session logs';
       v.lfKicker = G.id ? 'Edit session log' : 'New session log';
       v.lfTitle = tutee ? tutee.name : 'Session log';
       v.lfDate = G.sessionDate; v.onLfDate = fg('sessionDate');
@@ -5286,6 +5620,19 @@ class Component extends DCLogic {
       };
       // The same actions on every kind of row, so a role added later gets
       // them by being listed, not by being written again.
+      // The same two setup gaps Home warns the person about, so they can be
+      // chased from here. Only once reminders have loaded, so a project
+      // without 013 does not flag everyone.
+      const setupGaps = (u) => {
+        const pr = db.reminders.ready() ? db.reminders.prefsOf(u.id) : null;
+        const gap = db.reminders.ready() && u.active && !(pr && pr.contactEmail && pr.verified);
+        return {
+          noEmail: gap,
+          noEmailLabel: pr && (pr.contactEmail || pr.pendingEmail) ? 'Email unverified' : 'No email',
+          noEmailTitle: pr && pr.pendingEmail ? 'Waiting for them to open the link sent to ' + pr.pendingEmail
+            : 'No confirmed contact email: no session invites or reminders reach them'
+        };
+      };
       const rowActions = (u) => Object.assign({
         inactive: !u.active,
         nameStyle: u.active ? '' : 'opacity:0.55',
@@ -5299,18 +5646,14 @@ class Component extends DCLogic {
             (err) => { setBusy(u.id, false); setAdmin({ uMsg: (err && err.message) || 'Could not reactivate that account.' }); }
           );
         }
-      }, accountActions(u));
+      }, accountActions(u), setupGaps(u));
       // username is nullable in profiles (admins created by hand have none),
       // so render a dash rather than an empty cell.
-      // The badge only once reminders have loaded, so a project without 013
-      // does not flag every tutor.
-      const remReady = db.reminders.ready();
       v.tutorRows = tutors.map((t) => {
         const prefs = db.reminders.prefsOf(t.id);
         return Object.assign({
           name: t.name || '—', username: t.username || '—', count: db.getStudentsOf(t.id).length,
           contact: prefs && prefs.contactEmail ? prefs.contactEmail + (prefs.verified ? '' : ' (unconfirmed)') : '—',
-          noEmail: remReady && !(prefs && prefs.contactEmail),
           link: t.defaultMeetingLink, hasLink: !!t.defaultMeetingLink, noLink: !t.defaultMeetingLink
         }, rowActions(t));
       });
@@ -6304,42 +6647,196 @@ class Component extends DCLogic {
       };
     }
 
-    // ---- tutee dashboard: next session ----
-    if (v.sDash) {
-      const next = db.nextSession(me.id);
-      v.hasNextSession = !!next;
-      v.nextSessionText = next
-        ? 'Next session: ' + new Date(next.start).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) +
-          ', ' + this.fmtSpan(next) + ' with ' + tutorName(next.tutorId)
-        : '';
-      v.nextSessionLoc = next && next.location ? next.location : '';
-      v.hasNextSessionLoc = !!v.nextSessionLoc;
-      v.nextSessionJoin = next && next.meetingLink ? next.meetingLink : '';
-      v.hasNextSessionJoin = !!v.nextSessionJoin;
-      v.nextSessionJoinClick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); };
-      v.nextSessionOpen = next ? () => openPop(next.id) : null;
-    }
+    // ---- Home (tutors and tutees) ----
+    if (v.sHome) {
+      const H = st.home || {};
+      const setH = (patch) => this.setState({ home: Object.assign({}, this.state.home || {}, patch) });
+      const isTutor = me.role === 'tutor';
+      const RM = db.reminders;
+      v.hIsTutor = isTutor; v.hIsTutee = !isTutor;
+      v.homeGreeting = 'Hi, ' + String(me.name || '').split(' ')[0];
 
-    // ---- tutor dashboard: sessions needing confirmation ----
-    v.hasNeedConfirm = false; v.needConfirm = [];
-    if (v.sStudents && me.role === 'tutor') {
-      const nc = this.state.needConfirm || {};
-      const setNc = (id, on) => this.setState({ needConfirm: Object.assign({}, this.state.needConfirm || {}, { [id]: on }) });
-      const list = db.collapseSessions(db.getSessions({ from: nowMs, to: nowMs + 48 * 3600000, tutorId: me.id }))
-        .filter((s) => s.status === 'scheduled' && this.confirmState(s).open)
-        .sort((a, b) => a.start - b.start);
-      const run = (s, work) => () => {
-        setNc(s.id, true);
-        work().then(() => setNc(s.id, false), (err) => { setNc(s.id, false); this.setState({ flash: (err && err.message) || 'That did not save.' }); });
+      // Setup warnings. They stay until the gap is closed; there is no dismiss.
+      const prefs = RM.ready() ? RM.myPrefs() : null;
+      v.hWarnBusy = !!H.warnBusy;
+      v.hWarnEmail = !!prefs && !(prefs.contactEmail && prefs.verified);
+      const pending = prefs && prefs.pendingEmail;
+      v.hWarnEmailSent = v.hWarnEmail && !!pending && !H.changeEmail;
+      v.hWarnEmailAsk = v.hWarnEmail && !v.hWarnEmailSent;
+      v.hWarnEmailSentText = pending ? 'We sent a link to ' + pending + '. Invites and reminders start once you open it.' : '';
+      v.hWarnEmailValue = H.email != null ? H.email : (pending || (prefs && prefs.contactEmail) || '');
+      v.onHWarnEmail = (e) => setH({ email: e.target.value, emailMsg: '' });
+      v.hWarnEmailMsg = H.emailMsg || ''; v.hWarnEmailHasMsg = !!H.emailMsg;
+      const sendVerify = (email) => {
+        setH({ warnBusy: true, emailMsg: '' });
+        RM.requestVerification(email).then(
+          () => setH({ warnBusy: false, changeEmail: false, email: null, emailMsg: '' }),
+          (err) => setH({ warnBusy: false, emailMsg: (err && err.message) || 'That did not send.' })
+        );
       };
-      v.needConfirm = list.map((s) => ({
-        when: whenText(s), who: labelOf(s), open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(s.id); },
-        escalated: this.confirmState(s).escalated, busy: !!nc[s.id],
-        confirm: run(s, () => db.confirmSession(s.id)),
-        reschedule: run(s, () => db.requestReschedule(s.id))
+      v.hWarnEmailSave = () => {
+        const email = String(v.hWarnEmailValue || '').trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setH({ emailMsg: 'Enter a valid email address.' }); return; }
+        sendVerify(email);
+      };
+      v.hWarnEmailResend = (e) => { if (e && e.preventDefault) e.preventDefault(); if (pending && !H.warnBusy) sendVerify(pending); };
+      v.hWarnEmailChange = (e) => { if (e && e.preventDefault) e.preventDefault(); setH({ changeEmail: true, email: '', emailMsg: '' }); };
+      // The link is opened in another tab or on a phone, so look again now
+      // and then while waiting for it.
+      if (v.hWarnEmailSent && !this._homePrefsPoll) {
+        this._homePrefsPoll = setTimeout(() => { this._homePrefsPoll = null; RM.reload(); }, 30000);
+      }
+
+      v.hWarnLink = isTutor && !me.defaultMeetingLink;
+      v.hWarnLinkValue = H.link != null ? H.link : '';
+      v.onHWarnLink = (e) => setH({ link: e.target.value, linkMsg: '' });
+      v.hWarnLinkMsg = H.linkMsg || ''; v.hWarnLinkHasMsg = !!H.linkMsg;
+      v.hWarnLinkSave = () => {
+        const link = String(v.hWarnLinkValue || '').trim();
+        const problem = link ? db.meetingLinkProblem(link) : 'Paste your Zoom or Meet link.';
+        if (problem) { setH({ linkMsg: problem }); return; }
+        setH({ warnBusy: true, linkMsg: '' });
+        db.updateMyMeetingLink(link)
+          .then(() => db.backfillMeetingLink(link))
+          .then(
+            (n) => this.setState({ home: Object.assign({}, this.state.home, { warnBusy: false, link: null }),
+              flash: 'Your meeting link is saved.' + (n ? ' Added to ' + plural(n, 'upcoming session') + ' that had none; their invites are being updated.' : '') }),
+            (err) => setH({ warnBusy: false, linkMsg: (err && err.message) || 'That did not save.' })
+          );
+      };
+
+      // The next session: scheduled, starting no earlier than 15 minutes ago,
+      // so one that has just begun stays up. One entry per occurrence.
+      const now = Date.now(), JOIN_EARLY = 15 * 60000;
+      const mine = db.collapseSessions(db.getSessions(isTutor ? { tutorId: me.id, from: now - JOIN_EARLY } : { tuteeId: me.id, from: now - JOIN_EARLY }))
+        .filter((x) => x.status === 'scheduled' && x.start >= now - JOIN_EARLY)
+        .sort((a, b) => a.start - b.start);
+      const hero = mine[0] || null;
+      const nameOf = (x) => (isTutor
+        ? membersOf(x).map((r) => personName(r.tuteeId)).join(', ')
+        : tutorName(x.tutorId));
+      v.hHas = !!hero; v.hEmpty = !hero;
+      v.hEmptyIcon = this.icon('calendar', 56);
+      v.hCanSchedule = isTutor;
+      v.hSchedule = goE('calendar');
+      v.hHasSub = false; v.hSub = '';
+      if (hero) {
+        const group = isGroupOf(hero) || !!hero.groupId;
+        const soon = hero.start - now <= JOIN_EARLY;
+        const inPerson = db.isInPerson(hero);
+        const link = hero.meetingLink || '';
+        v.hName = nameOf(hero);
+        v.hHasGroup = group;
+        v.hWhen = this.fmtSessionLA(hero);
+        v.hCountdown = this.countdownText(hero.start, now);
+        v.hCountdownStyle = soon ? 'color:#155d33;font-weight:600' : 'opacity:0.7';
+        // Green from 15 minutes before. A tutor can always open their room;
+        // a tutee waits for the window.
+        v.hJoinHref = link;
+        v.hJoinOpen = !!link && (soon || isTutor);
+        v.hJoinLocked = !!link && !soon && !isTutor;
+        v.hJoinStyle = soon ? 'background:#1f7a44;border-color:#1f7a44;color:#fff' : 'background:#e4e4e7;border-color:#d4d4d8;color:#4a4a4f';
+        v.hJoinTitle = soon ? 'Opens your meeting in a new tab' : isTutor ? 'Your room, before tutees can join' : 'Opens 15 minutes before the start';
+        v.hJoinNote = !link ? '' : soon ? '' : isTutor ? 'Tutees can join from 15 minutes before.' : 'Opens 15 minutes before the start.';
+        v.hHasJoinNote = !!v.hJoinNote;
+        v.hInPerson = !link && inPerson;
+        v.hPlace = hero.location;
+        v.hNoLink = !link && !inPerson;
+        v.hCanAddLink = isTutor && v.hNoLink;
+        v.hLink = H.heroLink != null ? H.heroLink : '';
+        v.onHLink = (e) => setH({ heroLink: e.target.value, heroErr: '' });
+        v.hLinkDefault = H.heroDefault != null ? !!H.heroDefault : !me.defaultMeetingLink;
+        v.onHLinkDefault = (e) => setH({ heroDefault: !!e.target.checked });
+        v.hBusy = !!H.heroBusy;
+        v.hErr = H.heroErr || ''; v.hHasErr = !!H.heroErr;
+        v.hSaveLink = () => {
+          const l = String(v.hLink || '').trim();
+          const problem = l ? db.meetingLinkProblem(l) : 'Paste the Zoom or Meet link for this session.';
+          if (problem) { setH({ heroErr: problem }); return; }
+          const asDefault = v.hLinkDefault;
+          setH({ heroBusy: true, heroErr: '' });
+          db.updateSessions(hero.id, { meetingLink: l }, 'one')
+            .then(() => (asDefault ? db.updateMyMeetingLink(l) : null))
+            .then(
+              () => setH({ heroBusy: false, heroLink: null, heroDefault: null }),
+              (err) => setH({ heroBusy: false, heroErr: (err && err.message) || 'That did not save.' })
+            );
+        };
+        const cs = this.confirmState(hero);
+        v.hConfirmed = isTutor && cs.confirmed;
+        v.hCanConfirm = isTutor && cs.open;
+        v.hConfirm = () => {
+          setH({ heroBusy: true, heroErr: '' });
+          db.confirmSession(hero.id).then(() => setH({ heroBusy: false }), (err) => setH({ heroBusy: false, heroErr: (err && err.message) || 'That did not save.' }));
+        };
+        v.hCanLog = isTutor && hero.start <= now;
+        v.hLogLabel = group ? 'Log sessions' : logLabel(hero);
+        v.hLog = () => (group ? openPop(hero.id) : logFromSession(hero, 'home'));
+        v.hHasCal = !isTutor;
+        v.hCalHref = !isTutor ? this.googleCalendarHref(icsEvent(hero)) : '';
+        const myReply = !isTutor && RM.rsvpsForSession ? RM.rsvpsForSession(hero.id).filter((r) => r.profileId === me.id)[0] : null;
+        const rs = myReply ? Component.RSVP_STYLE[myReply.status] || Component.RSVP_STYLE.TENTATIVE : null;
+        v.hHasRsvp = !!rs;
+        v.hRsvpText = rs ? 'You replied: ' + rs.label : '';
+        v.hRsvpStyle = rs ? rs.style : '';
+        v.hDetails = (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(hero.id); };
+      }
+
+      // The next five after it, within a week.
+      const later = mine.slice(1).filter((x) => x.start < now + 7 * 86400000).slice(0, 5);
+      v.hLater = later.map((x) => ({
+        name: nameOf(x) + (isGroupOf(x) || x.groupId ? ' (group)' : ''),
+        when: this.fmtSessionLA(x, true),
+        open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(x.id); },
+        hasJoin: !!x.meetingLink, join: x.meetingLink || '',
+        icon: this.icon('video', 16)
       }));
-      v.hasNeedConfirm = list.length > 0;
-      v.needConfirmText = 'In the next 48 hours. Confirming tells your ' + (list.some((s) => s.members.length > 1) ? 'tutees' : 'tutee') + ' you\u2019ll be there; if a time no longer works, ask to reschedule and the coordinator will sort it out.';
+      v.hLaterEmpty = !later.length;
+
+      // Tutor: unconfirmed inside the confirmation window, and sessions that
+      // happened in the last 30 days without a submitted log.
+      v.hAttn = []; v.hAttnEmpty = false; v.hAttnMore = false; v.hAttnMoreText = '';
+      if (isTutor) {
+        const lead = (RM.schedule ? RM.schedule().confirmLeadHours : 24) * 3600000;
+        const busy = H.attnBusy || {};
+        const setBusy = (id, on) => setH({ attnBusy: Object.assign({}, (this.state.home || {}).attnBusy, { [id]: on }) });
+        const red = 'color:#8c1d18;font-weight:600', amber = 'color:#5c3d00;font-weight:600';
+        const unconfirmed = mine.filter((x) => x.start > now && x.start - now <= lead && this.confirmState(x).open).map((x) => ({
+          name: nameOf(x), when: this.fmtSessionLA(x, true),
+          why: this.confirmState(x).escalated ? 'Unconfirmed — coordinator alerted' : 'Not confirmed', whyStyle: red,
+          open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(x.id); },
+          actLabel: 'Confirm', busy: !!busy[x.id],
+          act: () => { setBusy(x.id, true); db.confirmSession(x.id).then(() => setBusy(x.id, false), (err) => { setBusy(x.id, false); this.setState({ flash: (err && err.message) || 'That did not save.' }); }); }
+        }));
+        const past = db.collapseSessions(db.getSessions({ tutorId: me.id, from: now - 30 * 86400000, to: now }))
+          .filter((x) => { const ls = logState(x); return ls && !ls.done; })
+          .sort((a, b) => b.start - a.start)
+          .map((x) => {
+            const grp = isGroupOf(x), ls = logState(x);
+            return {
+              name: nameOf(x), when: this.fmtSessionLA(x, true),
+              why: grp ? ls.count + ' of ' + ls.of + ' logs submitted' : 'Log needed', whyStyle: amber,
+              open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(x.id); },
+              actLabel: grp ? 'Open' : logLabel(x), busy: false,
+              act: () => (grp ? openPop(x.id) : logFromSession(x, 'home'))
+            };
+          });
+        const all = unconfirmed.concat(past);
+        v.hAttn = all.slice(0, 6);
+        v.hAttnEmpty = !all.length;
+        v.hAttnMore = all.length > 6;
+        v.hAttnMoreText = all.length > 6 ? 'And ' + (all.length - 6) + ' more on the Calendar.' : '';
+      }
+
+      // Tutee: up to three assignments still to finish, soonest due first.
+      v.hWork = [];
+      if (!isTutor) {
+        const open = (v.dashCards || []).filter((c) => !c.done).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+        v.hWork = open.slice(0, 3);
+        v.hWorkEmpty = !open.length;
+        v.hWorkEmptyText = (v.dashCards || []).length ? 'All caught up — everything assigned is finished.' : 'Nothing assigned yet. Your tutor will add modules here.';
+      }
+      v.hAllWork = goE('dash');
     }
 
     // ---- tutor dashboard: this week ----
