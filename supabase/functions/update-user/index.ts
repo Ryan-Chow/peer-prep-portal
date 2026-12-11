@@ -4,19 +4,22 @@
 //   display_name   profiles, and the auth metadata the trigger copied it from
 //   email          tutees: the address they sign in with
 //   username       tutors: the username, and the synthetic address it expands to
-//   pin            a new PIN (the account's password)
+//   default_meeting_link  tutors: their own Zoom / Meet room ('' clears it),
+//                  copied onto sessions booked without a link
 //   tutor_id       tutees: '' unlinks, a tutor's id links (one tutor per tutee)
 //   tutee_ids      tutors: the complete list of their tutees
 //   contact_email  where reminders go ('' clears it). An admin typing it in
 //                  vouches for it, as for a tutee's login, so it is verified
 //   active         false bans the account in auth and marks the profile; true
 //                  undoes both
-// Fields left out are left alone.
+// Fields left out are left alone. There is no PIN here: an admin never sets
+// one. "Reset PIN" is create-user's send_setup, which mails a setup link.
 //
 // Deploy:  supabase functions deploy update-user
 // Secrets: TUTOR_EMAIL_DOMAIN, ALLOWED_ORIGIN  (SUPABASE_* are injected)
 
 import { isUuid, json, loadTarget, requireAdmin, TUTOR_EMAIL_DOMAIN } from '../_shared/admin.ts';
+import { isLink } from '../_shared/reminders.ts';
 
 // Long enough to mean "until someone lifts it". Supabase has no permanent ban,
 // only a duration, and 'none' is how a ban is lifted.
@@ -76,10 +79,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
   }
 
-  if (has('pin') && String(body.pin ?? '') !== '') {
-    const pin = String(body.pin);
-    if (pin.length < 4) return json({ error: 'PIN must be at least 4 characters.' }, 400);
-    authPatch.password = pin;
+  if (has('pin')) return json({ error: 'Admins no longer set PINs. Use Reset PIN to email them a link to choose one.' }, 400);
+
+  if (has('default_meeting_link')) {
+    if (target.role !== 'tutor') return json({ error: 'Only a tutor has a default meeting link.' }, 400);
+    const link = String(body.default_meeting_link ?? '').trim();
+    if (link && !isLink(link)) return json({ error: 'The meeting link must be a plain https:// link.' }, 400);
+    profilePatch.default_meeting_link = link || null;
   }
 
   if (has('active')) {

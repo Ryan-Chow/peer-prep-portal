@@ -17,11 +17,11 @@
      ten-minute cache: without this a returning tab can run a new index.html
      against an old db.js and call a function that does not exist yet. They
      move as one version because they are one layer. -->
-<script src="config.js?v=14"></script>
-<script src="supabaseClient.js?v=14"></script>
-<script src="importer.js?v=14"></script>
-<script src="db.js?v=14"></script>
-<script src="finance.js?v=14"></script>
+<script src="config.js?v=15"></script>
+<script src="supabaseClient.js?v=15"></script>
+<script src="importer.js?v=15"></script>
+<script src="db.js?v=15"></script>
+<script src="finance.js?v=15"></script>
 </head>
 <body>
 <x-dc>
@@ -734,8 +734,59 @@ textarea.input { min-height: 90px; resize: vertical; }
       <sc-if value="{{hasErr}}" hint-placeholder-val="{{false}}">
         <p style="margin:14px 0 0;font-size:13px;line-height:1.5;border-left:2px solid var(--color-accent);padding-left:10px">{{loginErr}}</p>
       </sc-if>
+      <div style="margin-top:14px;font-size:13px">
+        <sc-if value="{{fpClosed}}" hint-placeholder-val="{{true}}"><a href="#" class="fp-open" sc-camel-on-click="{{fpOpen}}">Forgot PIN?</a></sc-if>
+        <sc-if value="{{fpIsOpen}}" hint-placeholder-val="{{false}}">
+          <div class="fp-box" style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--color-neutral-300);padding-top:12px">
+            <label for="fp-id" style="font-size:13px">Your email (students) or username (tutors)</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="fp-id" class="input" style="flex:1;min-width:160px" sc-camel-auto-complete="username" value="{{fpId}}" sc-camel-on-change="{{onFpId}}">
+              <button type="button" class="btn btn-secondary" disabled="{{fpBusy}}" sc-camel-on-click="{{fpSend}}">Send link</button>
+            </div>
+            <sc-if value="{{fpHasMsg}}" hint-placeholder-val="{{false}}"><p class="fp-msg" style="margin:0;font-size:13px;line-height:1.5;border-left:2px solid var(--color-accent);padding-left:10px">{{fpMsg}}</p></sc-if>
+            <a href="#" sc-camel-on-click="{{fpCancel}}">Back to sign in</a>
+          </div>
+        </sc-if>
+      </div>
     </div>
-    <p style="margin:0;font-size:12px;opacity:0.55;text-align:center;line-height:1.7;max-width:400px">Students sign in with the email on file and the PIN their tutor gave them. Tutors use their username and PIN; admins use their email and password.</p>
+    <p style="margin:0;font-size:12px;opacity:0.55;text-align:center;line-height:1.7;max-width:400px">Students: sign in with your email and PIN. Tutors: username and PIN. First time? Use the link in your welcome email. Admins use their email and password on the Tutor tab.</p>
+  </div>
+</sc-if>
+
+<sc-if value="{{isSetup}}" hint-placeholder-val="{{false}}">
+  <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px;gap:20px">
+    <div style="text-align:center">
+      <div style="font-family:var(--font-heading);font-size:30px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase">Peer Prep Academy</div>
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55;margin-top:4px">{{suKicker}}</div>
+    </div>
+    <div class="card blueprint su-card" style="width:100%;max-width:440px;padding:24px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">
+      <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+      <sc-if value="{{suLoading}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:14px;opacity:0.7">Checking your link…</p></sc-if>
+      <sc-if value="{{suBroken}}" hint-placeholder-val="{{false}}">
+        <p class="su-err" style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{suErr}}</p>
+        <a href="#" style="font-size:13px" sc-camel-on-click="{{suToLogin}}">Go to sign in</a>
+      </sc-if>
+      <sc-if value="{{suReady}}" hint-placeholder-val="{{false}}">
+        <div class="card-title">{{suTitle}}</div>
+        <p style="margin:0;font-size:14px;line-height:1.6">{{suIntro}}</p>
+        <div class="field"><label for="su-pin">Choose a 6-digit PIN</label><input id="su-pin" class="input" type="password" sc-camel-input-mode="numeric" sc-camel-auto-complete="new-password" maxlength="6" value="{{suPin}}" sc-camel-on-change="{{onSuPin}}"></div>
+        <div class="field"><label for="su-pin2">Type it again</label><input id="su-pin2" class="input" type="password" sc-camel-input-mode="numeric" sc-camel-auto-complete="new-password" maxlength="6" value="{{suPin2}}" sc-camel-on-change="{{onSuPin2}}">
+          <span style="font-size:12px;opacity:0.6;margin-top:4px">Not 000000, 123456 or anything as easy to guess.</span>
+        </div>
+        <sc-if value="{{suIsTutor}}" hint-placeholder-val="{{false}}">
+          <div class="field"><label for="su-contact">Contact email</label><input id="su-contact" class="input" type="email" sc-camel-auto-complete="email" placeholder="you@example.com" value="{{suContact}}" sc-camel-on-change="{{onSuContact}}">
+            <span style="font-size:12px;opacity:0.6;margin-top:4px">Where session invites, reminders and confirmation requests go. Your username is not an inbox. We send a one-tap link to confirm it.</span>
+          </div>
+          <div class="field"><label for="su-phone">Mobile number (optional)</label><input id="su-phone" class="input" type="tel" sc-camel-auto-complete="tel" placeholder="+14155550123" value="{{suPhone}}" sc-camel-on-change="{{onSuPhone}}"></div>
+          <div class="field"><label for="su-link">Your Zoom or Meet room (optional)</label><input id="su-link" class="input" type="url" placeholder="https://zoom.us/j/…" value="{{suLink}}" sc-camel-on-change="{{onSuLink}}">
+            <span style="font-size:12px;opacity:0.6;margin-top:4px">Used for any session booked without its own link.</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{suHasErr}}" hint-placeholder-val="{{false}}"><p class="su-err" style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{suErr}}</p></sc-if>
+        <button type="button" class="btn btn-primary btn-block blueprint" disabled="{{suBusy}}" sc-camel-on-click="{{suSubmit}}"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>{{suSubmitLabel}}</button>
+        <sc-if value="{{suGuard}}" hint-placeholder-val="{{false}}"><a href="#" style="font-size:13px" sc-camel-on-click="{{suSignOut}}">Sign out</a></sc-if>
+      </sc-if>
+    </div>
   </div>
 </sc-if>
 
@@ -743,6 +794,12 @@ textarea.input { min-height: 90px; resize: vertical; }
   <div class="sb-mount">{{sidebarEl}}</div>
   <div class="app-main">
   <div style="max-width:1060px;margin:0 auto;padding:28px 20px 80px;box-sizing:border-box">
+    <sc-if value="{{hasFlash}}" hint-placeholder-val="{{false}}">
+      <div class="flash" role="status" style="display:flex;gap:10px;align-items:center;border:1px solid #1f7a44;background:#e2f3e8;color:#155d33;padding:10px 14px;margin-bottom:18px;font-size:14px">
+        <span style="flex:1">{{flashText}}</span>
+        <button type="button" class="btn btn-ghost" aria-label="Dismiss" style="padding:2px 8px" sc-camel-on-click="{{flashClose}}">&#215;</button>
+      </div>
+    </sc-if>
 
     <sc-if value="{{sDash}}" hint-placeholder-val="{{false}}">
       <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Dashboard</div>
@@ -753,6 +810,9 @@ textarea.input { min-height: 90px; resize: vertical; }
           <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
           <span style="font-size:14px;flex:1;min-width:220px">{{nextSessionText}}</span>
           <sc-if value="{{hasNextSessionLoc}}" hint-placeholder-val="{{false}}"><span class="tag tag-neutral">{{nextSessionLoc}}</span></sc-if>
+          <sc-if value="{{hasNextSessionJoin}}" hint-placeholder-val="{{false}}">
+            <a class="btn btn-primary next-join" href="{{nextSessionJoin}}" target="_blank" rel="noopener noreferrer" style="text-decoration:none" sc-camel-on-click="{{nextSessionJoinClick}}">Join session</a>
+          </sc-if>
         </div>
       </sc-if>
       <sc-if value="{{noAssignments}}" hint-placeholder-val="{{false}}"><p style="font-size:14px;opacity:0.65">Nothing assigned yet — your tutor will add modules here.</p></sc-if>
@@ -782,6 +842,57 @@ textarea.input { min-height: 90px; resize: vertical; }
         <div class="seg cal-tabs" style="display:inline-flex;margin:6px 0 14px">
           <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabGrid}}" sc-camel-on-change="{{calPickGrid}}">Calendar</label>
           <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabRem}}" sc-camel-on-change="{{calPickRem}}">Reminders</label>
+          <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabRel}}" sc-camel-on-change="{{calPickRel}}">Reliability</label>
+        </div>
+      </sc-if>
+      <sc-if value="{{calTabRel}}" hint-placeholder-val="{{false}}">
+        <sc-if value="{{relUnavailable}}" hint-placeholder-val="{{false}}">
+          <p style="margin:0 0 12px;font-size:14px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{relUnavailableText}}</p>
+        </sc-if>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <sc-for list="{{relBanners}}" as="b" hint-placeholder-count="2">
+            <button type="button" class="rel-banner" style="{{b.style}};padding:10px 14px;font-size:14px;cursor:pointer;text-align:left;font:inherit" sc-camel-on-click="{{b.pick}}">{{b.text}}</button>
+          </sc-for>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+          <sc-raw-select class="input" name="relFilter" style="max-width:240px" value="{{relFilter}}" sc-camel-on-change="{{onRelFilter}}">
+            <sc-for list="{{relFilterOpts}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+          </sc-raw-select>
+          <sc-raw-select class="input" name="relRange" style="max-width:160px" value="{{relRange}}" sc-camel-on-change="{{onRelRange}}">
+            <sc-for list="{{relRangeOpts}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+          </sc-raw-select>
+          <span style="font-size:13px;opacity:0.7;flex:1">{{relCountText}}</span>
+          <button type="button" class="btn btn-ghost" disabled="{{relBusy}}" sc-camel-on-click="{{relReload}}">Refresh</button>
+        </div>
+        <sc-if value="{{relHasMsg}}" hint-placeholder-val="{{false}}"><p style="margin:0 0 12px;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{relMsg}}</p></sc-if>
+        <sc-if value="{{relEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:14px;opacity:0.65">{{relEmptyText}}</p></sc-if>
+        <div style="overflow-x:auto">
+          <sc-raw-table class="table rel-table">
+            <sc-raw-thead><sc-raw-tr><sc-raw-th>Session</sc-raw-th><sc-raw-th>Invite sent?</sc-raw-th><sc-raw-th>Tutor confirmed?</sc-raw-th><sc-raw-th>Link present?</sc-raw-th><sc-raw-th>RSVPs</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
+            <sc-raw-tbody>
+              <sc-for list="{{relRows}}" as="r" hint-placeholder-count="3">
+                <sc-raw-tr>
+                  <sc-raw-td style="font-size:13px"><a href="#" style="text-decoration:none" sc-camel-on-click="{{r.open}}">{{r.when}}</a><div>{{r.who}}</div><sc-if value="{{r.hasStatus}}" hint-placeholder-val="{{false}}"><span class="tag" style="{{r.statusStyle}}">{{r.statusLabel}}</span></sc-if></sc-raw-td>
+                  <sc-raw-td style="font-size:13px"><span class="tag" style="{{r.inviteStyle}}">{{r.inviteLabel}}</span><div style="font-size:12px;opacity:0.7;max-width:220px">{{r.inviteDetail}}</div></sc-raw-td>
+                  <sc-raw-td style="font-size:13px"><span class="tag" style="{{r.confirmStyle}}">{{r.confirmLabel}}</span><div style="font-size:12px;opacity:0.7">{{r.confirmDetail}}</div></sc-raw-td>
+                  <sc-raw-td style="font-size:13px"><span class="tag" style="{{r.linkStyle}}">{{r.linkLabel}}</span></sc-raw-td>
+                  <sc-raw-td style="font-size:12px"><div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{r.chips}}" as="c" hint-placeholder-count="2"><span class="tag rsvp-chip" title="{{c.title}}" style="{{c.style}}">{{c.text}}</span></sc-for></div></sc-raw-td>
+                  <sc-raw-td style="text-align:right;white-space:nowrap"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" sc-camel-on-click="{{r.resend}}">Resend invite</button></sc-raw-td>
+                </sc-raw-tr>
+              </sc-for>
+            </sc-raw-tbody>
+          </sc-raw-table>
+        </div>
+        <div class="card blueprint" style="margin-top:24px;max-width:640px;display:flex;flex-direction:column;gap:12px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div class="card-kicker">Confirmation schedule</div>
+          <p style="margin:0;font-size:13px;opacity:0.7">Tutors get a request to confirm this long before each session, and a plain reminder at each of the other times. Tutees keep their own reminder time from Notifications.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <div class="field" style="width:150px"><label for="rel-lead">Ask to confirm (hours before)</label><input id="rel-lead" class="input" type="number" min="1" max="168" value="{{relLead}}" sc-camel-on-change="{{onRelLead}}"></div>
+            <div class="field" style="width:170px"><label for="rel-esc">Alert me if unconfirmed after (hours)</label><input id="rel-esc" class="input" type="number" min="1" max="168" value="{{relEsc}}" sc-camel-on-change="{{onRelEsc}}"></div>
+            <div class="field" style="width:170px"><label for="rel-hours">Tutor reminders (hours before)</label><input id="rel-hours" class="input" placeholder="24, 3" value="{{relHours}}" sc-camel-on-change="{{onRelHours}}"></div>
+            <button type="button" class="btn btn-secondary" disabled="{{relBusy}}" sc-camel-on-click="{{relSaveSchedule}}">Save</button>
+          </div>
         </div>
       </sc-if>
       <sc-if value="{{calTabRem}}" hint-placeholder-val="{{false}}">
@@ -1001,6 +1112,22 @@ textarea.input { min-height: 90px; resize: vertical; }
         <div class="card blueprint" style="margin-bottom:24px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:#8c1d18">
           <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
           <span style="font-size:14px;color:#8c1d18">{{logBannerText}}</span>
+        </div>
+      </sc-if>
+      <sc-if value="{{hasNeedConfirm}}" hint-placeholder-val="{{false}}">
+        <div class="card blueprint need-confirm" style="margin-bottom:24px;display:flex;flex-direction:column;gap:10px;border-color:#b3261e">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div class="card-kicker" style="color:#8c1d18">Sessions needing confirmation</div>
+          <p style="margin:0;font-size:13px;opacity:0.75">{{needConfirmText}}</p>
+          <sc-for list="{{needConfirm}}" as="w" hint-placeholder-count="1">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--color-neutral-300);font-size:13px">
+              <a href="#" style="min-width:210px;text-decoration:none" sc-camel-on-click="{{w.open}}">{{w.when}}</a>
+              <span style="flex:1;min-width:120px">{{w.who}}</span>
+              <sc-if value="{{w.escalated}}" hint-placeholder-val="{{false}}"><span class="tag" style="border:1px solid #b3261e;background:#fbe5e3;color:#8c1d18">Unconfirmed</span></sc-if>
+              <button type="button" class="btn btn-primary" style="padding:2px 10px;font-size:12px" disabled="{{w.busy}}" sc-camel-on-click="{{w.confirm}}">Confirm</button>
+              <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{w.busy}}" sc-camel-on-click="{{w.reschedule}}">Need to reschedule</button>
+            </div>
+          </sc-for>
         </div>
       </sc-if>
       <div class="card blueprint" style="margin-bottom:24px;display:flex;flex-direction:column;gap:10px">
@@ -1414,26 +1541,40 @@ textarea.input { min-height: 90px; resize: vertical; }
           <div class="card-kicker">New tutor</div>
           <div class="field"><label>Name</label><input class="input" value="{{tName}}" sc-camel-on-change="{{onTName}}"></div>
           <div class="field"><label>Username</label><input class="input" value="{{tUsername}}" sc-camel-on-change="{{onTUsername}}"></div>
-          <div class="field"><label>Contact email</label><input class="input" type="email" placeholder="Where their reminders go" value="{{tContact}}" sc-camel-on-change="{{onTContact}}"></div>
-          <div class="field" style="max-width:160px"><label>PIN</label><input class="input" sc-camel-input-mode="numeric" value="{{tPin}}" sc-camel-on-change="{{onTPin}}"></div>
-          <button type="button" class="btn btn-primary blueprint" sc-camel-on-click="{{createTutor}}"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Create tutor</button>
-          <sc-if value="{{hasTMsg}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{tMsg}}</p></sc-if>
+          <div class="field"><label>Contact email (optional)</label><input class="input" type="email" placeholder="Where their invite and reminders go" value="{{tContact}}" sc-camel-on-change="{{onTContact}}">
+            <span style="font-size:12px;opacity:0.6;margin-top:4px">Leave blank if you don’t have it yet: copy the setup link and text it to them. They add their email when they set up.</span>
+          </div>
+          <div class="field"><label>Zoom / Meet room (optional)</label><input class="input" type="url" placeholder="https://zoom.us/j/…" value="{{tLink}}" sc-camel-on-change="{{onTLink}}"></div>
+          <button type="button" class="btn btn-primary blueprint" disabled="{{tBusy}}" sc-camel-on-click="{{createTutor}}"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Create tutor</button>
+          <sc-if value="{{hasTMsg}}" hint-placeholder-val="{{false}}"><p class="t-msg" style="margin:0;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{tMsg}}</p></sc-if>
+          <sc-if value="{{hasTSetup}}" hint-placeholder-val="{{false}}">
+            <button type="button" class="btn btn-primary copy-setup" sc-camel-on-click="{{tCopySetup}}">{{tCopyLabel}}</button>
+          </sc-if>
         </div>
         <div class="card blueprint" style="display:flex;flex-direction:column;gap:14px">
           <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
           <div class="card-kicker">New tutee</div>
           <div class="field"><label>Name</label><input class="input" value="{{sName}}" sc-camel-on-change="{{onSName}}"></div>
-          <div class="field"><label>Email</label><input class="input" type="email" value="{{sEmail}}" sc-camel-on-change="{{onSEmail}}"></div>
-          <div class="field" style="max-width:160px"><label>PIN</label><input class="input" sc-camel-input-mode="numeric" value="{{sPin}}" sc-camel-on-change="{{onSPin}}"></div>
-          <button type="button" class="btn btn-primary blueprint" style="margin-top:auto" sc-camel-on-click="{{createStudent}}"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Create tutee</button>
-          <sc-if value="{{hasSMsg}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{sMsg}}</p></sc-if>
+          <div class="field"><label>Email (required)</label><input class="input" type="email" value="{{sEmail}}" sc-camel-on-change="{{onSEmail}}">
+            <span style="font-size:12px;opacity:0.6;margin-top:4px">They sign in with it, and their welcome email goes there. They choose their own PIN.</span>
+          </div>
+          <div class="field"><label>Tutor</label>
+            <sc-raw-select class="input" value="{{sTutor}}" sc-camel-on-change="{{onSTutor}}">
+              <sc-for list="{{sTutorOpts}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+            </sc-raw-select>
+          </div>
+          <button type="button" class="btn btn-primary blueprint" style="margin-top:auto" disabled="{{sBusy}}" sc-camel-on-click="{{createStudent}}"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Create tutee</button>
+          <sc-if value="{{hasSMsg}}" hint-placeholder-val="{{false}}"><p class="s-msg" style="margin:0;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{sMsg}}</p></sc-if>
+          <sc-if value="{{hasSSetup}}" hint-placeholder-val="{{false}}">
+            <button type="button" class="btn btn-secondary copy-setup" sc-camel-on-click="{{sCopySetup}}">{{sCopyLabel}}</button>
+          </sc-if>
         </div>
       </div>
       <sc-if value="{{hasUMsg}}" hint-placeholder-val="{{false}}"><p style="margin:0 0 20px;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{uMsg}}</p></sc-if>
       <h2 style="margin:0 0 12px">Tutees</h2>
       <div style="overflow-x:auto;margin-bottom:32px">
         <sc-raw-table class="table">
-          <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Email</sc-raw-th><sc-raw-th>Tutor</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
+          <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Email</sc-raw-th><sc-raw-th>Tutor</sc-raw-th><sc-raw-th>Account</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
           <sc-raw-tbody>
             <sc-for list="{{studentRows}}" as="r" hint-placeholder-count="4">
               <sc-raw-tr>
@@ -1442,7 +1583,11 @@ textarea.input { min-height: 90px; resize: vertical; }
                 <sc-raw-td><sc-raw-select class="input" style="max-width:180px;padding:4px 8px" value="{{r.tutorId}}" aria-label="{{r.tutorAria}}" disabled="{{r.inactive}}" sc-camel-on-change="{{r.onLink}}">
                   <sc-for list="{{r.options}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
                 </sc-raw-select></sc-raw-td>
+                <sc-raw-td style="font-size:12px"><span class="tag acct-tag" style="{{r.acctStyle}}">{{r.acctLabel}}</span><div style="opacity:0.65;margin-top:2px">{{r.acctDetail}}</div></sc-raw-td>
                 <sc-raw-td style="text-align:right;white-space:nowrap">
+                  <sc-if value="{{r.canInvite}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" title="{{r.inviteTitle}}" sc-camel-on-click="{{r.resendInvite}}">Resend invite</button></sc-if>
+                  <sc-if value="{{r.canCopy}}" hint-placeholder-val="{{false}}"><button type="button" class="{{r.copyClass}}" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" sc-camel-on-click="{{r.copyLink}}">{{r.copyLabel}}</button></sc-if>
+                  <sc-if value="{{r.canReset}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" sc-camel-on-click="{{r.resetPin}}">Reset PIN</button></sc-if>
                   <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" sc-camel-on-click="{{r.edit}}">Edit</button>
                   <sc-if value="{{r.inactive}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" sc-camel-on-click="{{r.reactivate}}">Reactivate</button></sc-if>
                   <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px;color:#8c1d18" sc-camel-on-click="{{r.del}}">Delete</button>
@@ -1455,13 +1600,19 @@ textarea.input { min-height: 90px; resize: vertical; }
       <h2 style="margin:0 0 12px">Tutors</h2>
       <div style="overflow-x:auto">
         <sc-raw-table class="table">
-          <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Username</sc-raw-th><sc-raw-th>Contact email</sc-raw-th><sc-raw-th>Tutees</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
+          <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Username</sc-raw-th><sc-raw-th>Contact email</sc-raw-th><sc-raw-th>Meeting room</sc-raw-th><sc-raw-th>Tutees</sc-raw-th><sc-raw-th>Account</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
           <sc-raw-tbody>
             <sc-for list="{{tutorRows}}" as="t" hint-placeholder-count="2">
               <sc-raw-tr>
                 <sc-raw-td><span style="{{t.nameStyle}}">{{t.name}}</span><sc-if value="{{t.inactive}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral" style="margin-left:6px">Deactivated</span></sc-if><sc-if value="{{t.noEmail}}" hint-placeholder-val="{{false}}"> <span class="tag tag-noemail" style="margin-left:6px;border:1px solid #b3261e;background:#fbe5e3;color:#8c1d18" title="No contact email: this tutor gets no email reminders">No email</span></sc-if></sc-raw-td>
-                <sc-raw-td>{{t.username}}</sc-raw-td><sc-raw-td class="text-muted">{{t.contact}}</sc-raw-td><sc-raw-td>{{t.count}}</sc-raw-td>
+                <sc-raw-td>{{t.username}}</sc-raw-td><sc-raw-td class="text-muted">{{t.contact}}</sc-raw-td>
+                <sc-raw-td style="font-size:12px;max-width:200px;word-break:break-all"><sc-if value="{{t.noLink}}" hint-placeholder-val="{{false}}"><span class="tag tag-nolink" style="border:1px solid #b3261e;background:#fbe5e3;color:#8c1d18" title="No default meeting link: sessions booked without one have no Join button">No link</span></sc-if><sc-if value="{{t.hasLink}}" hint-placeholder-val="{{true}}"><span class="text-muted">{{t.link}}</span></sc-if></sc-raw-td>
+                <sc-raw-td>{{t.count}}</sc-raw-td>
+                <sc-raw-td style="font-size:12px"><span class="tag acct-tag" style="{{t.acctStyle}}">{{t.acctLabel}}</span><div style="opacity:0.65;margin-top:2px">{{t.acctDetail}}</div></sc-raw-td>
                 <sc-raw-td style="text-align:right;white-space:nowrap">
+                  <sc-if value="{{t.canInvite}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{t.busy}}" title="{{t.inviteTitle}}" sc-camel-on-click="{{t.resendInvite}}">Resend invite</button></sc-if>
+                  <sc-if value="{{t.canCopy}}" hint-placeholder-val="{{false}}"><button type="button" class="{{t.copyClass}}" style="padding:2px 8px;font-size:12px" disabled="{{t.busy}}" sc-camel-on-click="{{t.copyLink}}">{{t.copyLabel}}</button></sc-if>
+                  <sc-if value="{{t.canReset}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{t.busy}}" sc-camel-on-click="{{t.resetPin}}">Reset PIN</button></sc-if>
                   <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" sc-camel-on-click="{{t.edit}}">Edit</button>
                   <sc-if value="{{t.inactive}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{t.busy}}" sc-camel-on-click="{{t.reactivate}}">Reactivate</button></sc-if>
                   <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px;color:#8c1d18" sc-camel-on-click="{{t.del}}">Delete</button>
@@ -1866,6 +2017,18 @@ textarea.input { min-height: 90px; resize: vertical; }
             </sc-for>
           </div>
         </sc-if>
+        <sc-if value="{{popHasJoin}}" hint-placeholder-val="{{false}}">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <a class="btn btn-primary pop-join" href="{{popJoin}}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;padding:4px 14px">Join</a>
+            <span style="font-size:12px;opacity:0.65;word-break:break-all">{{popJoin}}</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{popHasConfirm}}" hint-placeholder-val="{{false}}"><div class="pop-confirm" style="font-size:13px;{{popConfirmStyle}}">{{popConfirmText}}</div></sc-if>
+        <sc-if value="{{popHasRsvps}}" hint-placeholder-val="{{false}}">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:12px"><span style="opacity:0.65">Calendar replies:</span>
+            <sc-for list="{{popRsvps}}" as="c" hint-placeholder-count="2"><span class="tag rsvp-chip" title="{{c.title}}" style="{{c.style}}">{{c.text}}</span></sc-for>
+          </div>
+        </sc-if>
         <sc-if value="{{popHasLoc}}" hint-placeholder-val="{{false}}">
           <div style="font-size:13px">Where:
             <sc-if value="{{popLocIsLink}}" hint-placeholder-val="{{false}}"><a href="{{popLoc}}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">{{popLoc}}</a></sc-if>
@@ -1878,6 +2041,12 @@ textarea.input { min-height: 90px; resize: vertical; }
         <sc-if value="{{popHasBell}}" hint-placeholder-val="{{false}}"><div class="cal-pop-bell" style="display:flex;align-items:center;gap:6px;font-size:13px;{{popBellStyle}}">{{popBellIcon}}<span>{{popBell}}</span></div></sc-if>
         <sc-if value="{{popHasErr}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{popErr}}</p></sc-if>
         <div style="display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--color-neutral-300);padding-top:10px">
+          <sc-if value="{{popCanConfirm}}" hint-placeholder-val="{{false}}">
+            <button type="button" class="btn btn-primary pop-confirm-btn" style="padding:3px 10px;font-size:12px" disabled="{{popBusy}}" sc-camel-on-click="{{popConfirm}}">Confirm session</button>
+          </sc-if>
+          <sc-if value="{{popCanReschedule}}" hint-placeholder-val="{{false}}">
+            <button type="button" class="btn btn-ghost" style="padding:3px 10px;font-size:12px" disabled="{{popBusy}}" sc-camel-on-click="{{popReschedule}}">Need to reschedule</button>
+          </sc-if>
           <sc-if value="{{popCanLog}}" hint-placeholder-val="{{false}}">
             <button type="button" class="btn btn-primary" style="padding:3px 10px;font-size:12px" disabled="{{popBusy}}" sc-camel-on-click="{{popLog}}">{{popLogLabel}}</button>
           </sc-if>
@@ -1950,14 +2119,18 @@ textarea.input { min-height: 90px; resize: vertical; }
             <div class="field" style="flex:1;min-width:120px"><label>Minutes</label><input class="input" name="fmCustom" type="number" min="5" max="720" step="5" value="{{fmCustom}}" sc-camel-on-change="{{onFmCustom}}"></div>
           </sc-if>
         </div>
-        <div class="field"><label>Location</label>
-          <input class="input" name="fmLoc" placeholder="Zoom, in person, a link or an address" value="{{fmLoc}}" sc-camel-on-change="{{onFmLoc}}">
-          <div style="display:flex;gap:6px;margin-top:6px">
-            <sc-for list="{{fmLocPresets}}" as="p" hint-placeholder-count="3">
-              <button type="button" class="btn btn-ghost" style="padding:1px 8px;font-size:12px" sc-camel-on-click="{{p.pick}}">{{p.label}}</button>
-            </sc-for>
+        <sc-if value="{{fmOnline}}" hint-placeholder-val="{{true}}">
+          <div class="field"><label for="fm-link">Meeting link</label>
+            <input id="fm-link" class="input" name="fmLink" type="url" placeholder="https://zoom.us/j/…" value="{{fmLink}}" sc-camel-on-change="{{onFmLink}}">
+            <span style="font-size:12px;opacity:0.65;margin-top:4px">{{fmLinkHint}}</span>
           </div>
-        </div>
+        </sc-if>
+        <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" name="fmInPerson" checked="{{fmInPerson}}" sc-camel-on-change="{{onFmInPerson}}">In person</label>
+        <sc-if value="{{fmInPerson}}" hint-placeholder-val="{{false}}">
+          <div class="field"><label for="fm-loc">Where</label>
+            <input id="fm-loc" class="input" name="fmLoc" placeholder="Address or room" value="{{fmLoc}}" sc-camel-on-change="{{onFmLoc}}">
+          </div>
+        </sc-if>
         <div class="field"><label>Notes</label><textarea class="input" name="fmNotes" rows="2" value="{{fmNotes}}" sc-camel-on-change="{{onFmNotes}}"></textarea></div>
         <sc-if value="{{fmIsNew}}" hint-placeholder-val="{{true}}">
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px">
@@ -2010,6 +2183,9 @@ textarea.input { min-height: 90px; resize: vertical; }
           <div class="field"><label for="ue-contact">Contact email</label><input id="ue-contact" class="input" type="email" placeholder="Where their reminders go" value="{{ueContact}}" sc-camel-on-change="{{onUeContact}}">
             <span style="font-size:12px;opacity:0.6;margin-top:4px">{{ueContactHint}}</span>
           </div>
+          <div class="field"><label for="ue-link">Default meeting link</label><input id="ue-link" class="input" type="url" placeholder="https://zoom.us/j/…" style="{{ueLinkStyle}}" value="{{ueLink}}" sc-camel-on-change="{{onUeLink}}">
+            <span style="font-size:12px;margin-top:4px;{{ueLinkHintStyle}}">{{ueLinkHint}}</span>
+          </div>
           <div class="field"><label>Tutees</label>
             <sc-if value="{{ueNoTutees}}" hint-placeholder-val="{{false}}"><span style="font-size:13px;opacity:0.65">No active tutees yet.</span></sc-if>
             <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto">
@@ -2019,7 +2195,7 @@ textarea.input { min-height: 90px; resize: vertical; }
             </div>
           </div>
         </sc-if>
-        <div class="field" style="max-width:220px"><label for="ue-pin">New PIN</label><input id="ue-pin" class="input" sc-camel-input-mode="numeric" sc-camel-auto-complete="off" placeholder="Leave blank to keep" value="{{uePin}}" sc-camel-on-change="{{onUePin}}"></div>
+        <p style="margin:0;font-size:12px;opacity:0.65">{{uePinNote}}</p>
         <sc-if value="{{ueHasErr}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{ueErr}}</p></sc-if>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button type="button" class="btn btn-ghost" sc-camel-on-click="{{ueClose}}">Cancel</button>
@@ -2065,9 +2241,12 @@ textarea.input { min-height: 90px; resize: vertical; }
     <div style="position:fixed;inset:0;background:rgba(24,26,30,0.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50" sc-camel-on-click="{{neClose}}">
       <div class="card blueprint" role="dialog" aria-modal="true" aria-label="Edit your name" style="max-width:400px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;background:var(--color-neutral-100)" sc-camel-on-click="{{neStop}}">
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-        <div class="card-kicker">Your name</div>
+        <div class="card-kicker">Your profile</div>
         <div class="field"><label for="ne-name">Display name</label><input id="ne-name" class="input" value="{{neValue}}" sc-camel-on-change="{{onNeValue}}"></div>
-        <p style="margin:0;font-size:12px;opacity:0.65">This is how your tutees and the coordinator see you. Your username and PIN are changed by an admin.</p>
+        <div class="field"><label for="ne-link">Your Zoom or Meet room</label><input id="ne-link" class="input" type="url" placeholder="https://zoom.us/j/…" value="{{neLink}}" sc-camel-on-change="{{onNeLink}}">
+          <span style="font-size:12px;opacity:0.6;margin-top:4px">Sessions booked without their own link use this one.</span>
+        </div>
+        <p style="margin:0;font-size:12px;opacity:0.65">This is how your tutees and the coordinator see you. An admin changes your username. Forgot your PIN? Sign out and use “Forgot PIN?”.</p>
         <sc-if value="{{neHasErr}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{neErr}}</p></sc-if>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button type="button" class="btn btn-ghost" sc-camel-on-click="{{neClose}}">Cancel</button>
@@ -2106,11 +2285,14 @@ textarea.input { min-height: 90px; resize: vertical; }
           <div class="field"><label for="nf-phone">Mobile number</label><input id="nf-phone" class="input" type="tel" sc-camel-auto-complete="tel" placeholder="+14155550123" value="{{nfPhone}}" sc-camel-on-change="{{onNfPhone}}">
             <span style="font-size:12px;opacity:0.6;margin-top:4px">With a + and the country code: +1 for the US and Canada.</span>
           </div>
-          <div class="field" style="max-width:260px"><label for="nf-lead">Remind me</label>
-            <sc-raw-select id="nf-lead" class="input" value="{{nfLead}}" sc-camel-on-change="{{onNfLead}}">
-              <sc-for list="{{nfLeadOpts}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
-            </sc-raw-select>
-          </div>
+          <sc-if value="{{nfHasLead}}" hint-placeholder-val="{{true}}">
+            <div class="field" style="max-width:260px"><label for="nf-lead">Remind me</label>
+              <sc-raw-select id="nf-lead" class="input" value="{{nfLead}}" sc-camel-on-change="{{onNfLead}}">
+                <sc-for list="{{nfLeadOpts}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+              </sc-raw-select>
+            </div>
+          </sc-if>
+          <sc-if value="{{nfTutorSchedule}}" hint-placeholder-val="{{false}}"><p class="nf-schedule" style="margin:0;font-size:13px;opacity:0.8">{{nfTutorScheduleText}}</p></sc-if>
           <sc-if value="{{nfHasTest}}" hint-placeholder-val="{{false}}">
             <div class="nf-test" style="display:flex;flex-direction:column;gap:2px;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">
               <sc-for list="{{nfTestLines}}" as="l" hint-placeholder-count="2"><div style="{{l.style}}">{{l.text}}</div></sc-for>
@@ -2223,11 +2405,13 @@ class PpaImage extends React.Component {
 class Component extends DCLogic {
   state = {
     route: { name: 'login' },
-    login: { tab: 'student', email: '', pin: '', err: '', busy: false, username: '', secret: '' },
+    login: this.blankLogin(),
     problem: { choice: '', free: '' },
     lib: { subject: 'All' },
     assign: this.blankAssign(),
-    admin: { tName: '', tUsername: '', tContact: '', tPin: '', tMsg: '', sName: '', sEmail: '', sPin: '', sMsg: '', mTitle: '', mSubject: '', uMsg: '', busy: {} },
+    // tSetup / sSetup: the setup link of the account just created, for the
+    // Copy button under its message.
+    admin: { tName: '', tUsername: '', tContact: '', tLink: '', tMsg: '', tBusy: false, tSetup: '', tCopied: false, sName: '', sEmail: '', sTutor: '', sMsg: '', sBusy: false, sSetup: '', sCopied: false, mTitle: '', mSubject: '', uMsg: '', busy: {} },
     editor: { title: '', subject: '', editing: null, msg: '' },
     imp: this.blankImport(),
     // One confirmation dialog serves every destructive action; the object in
@@ -2274,7 +2458,12 @@ class Component extends DCLogic {
     // Anyone but an admin: their reminder settings, buffered until Save.
     notif: null,
     // An emailed link being acted on (#action=…), signed in or not.
-    linkAction: null
+    linkAction: null,
+    // The PIN screen: a setup link (#setup=…), or the first-login guard for
+    // someone signed in whose pin_set is false (then token is '').
+    setup: null,
+    // One line of good news over the app, dismissed by hand.
+    flash: ''
   };
 
   // Seeded from the same saved read as state.calc, so the window opens where it
@@ -2344,9 +2533,18 @@ class Component extends DCLogic {
   // session's log) or #action=<signed token> (session-action, signed in or
   // not). Read once and wiped, so a reload does not replay it.
   readHashLink() {
-    const m = /^#(log|action)=([A-Za-z0-9._-]+)$/.exec(window.location.hash || '');
+    const m = /^#(log|action|setup)=([A-Za-z0-9._-]+)$/.exec(window.location.hash || '');
     if (!m) return;
     try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { window.location.hash = ''; }
+    if (m[1] === 'setup') {
+      const token = m[2];
+      this.setState({ setup: Object.assign(this.blankSetup(token), { loading: true }) });
+      window.db.auth.describeSetup(token).then(
+        (info) => { const cur = this.state.setup; if (cur && cur.token === token) this.setState({ setup: Object.assign({}, cur, { loading: false, info: info, contact: info.contact_email || '', phone: info.phone || '', link: info.meeting_link || '' }) }); },
+        (err) => { const cur = this.state.setup; if (cur && cur.token === token) this.setState({ setup: Object.assign({}, cur, { loading: false, broken: true, err: (err && err.message) || 'This link did not work.' }) }); }
+      );
+      return;
+    }
     if (m[1] === 'action') {
       this.setState({ linkAction: { token: m[2], busy: true, info: null, err: '', done: '' } }, () => this.runLinkAction(false));
       return;
@@ -2407,7 +2605,28 @@ class Component extends DCLogic {
       }
     });
   }
-  blankLogin() { return { tab: 'student', email: '', pin: '', err: '', busy: false, username: '', secret: '' }; }
+  blankLogin() { return { tab: 'student', email: '', pin: '', err: '', busy: false, username: '', secret: '', fpOpen: false, fpId: '', fpBusy: false, fpMsg: '' }; }
+  blankSetup(token) { return { token: token || '', loading: false, broken: false, info: null, busy: false, err: '', pin: '', pin2: '', contact: '', phone: '', link: '' }; }
+
+  // The same rule as pinProblem() in supabase/functions/_shared/setup.ts.
+  static pinProblem(pin) {
+    if (!/^\d{6}$/.test(pin)) return 'Your PIN must be exactly 6 digits.';
+    const d = pin.split('').map(Number);
+    const step = d.slice(1).map((x, i) => x - d[i]);
+    if (step.every((x) => x === 0)) return 'That PIN is too easy to guess: all one digit.';
+    if (step.every((x) => x === 1) || step.every((x) => x === -1)) return 'That PIN is too easy to guess: a run of digits.';
+    if (pin.slice(0, 2).repeat(3) === pin || pin.slice(0, 3).repeat(2) === pin) return 'That PIN is too easy to guess: a repeating pattern.';
+    if (['112233', '123321', '654456', '102030', '010203', '147258', '258369', '159753'].indexOf(pin) >= 0) return 'That PIN is too easy to guess.';
+    return null;
+  }
+
+  // Into the clipboard if the browser lets us; otherwise a prompt with the
+  // text selected, which works everywhere.
+  copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true, () => { window.prompt('Copy this link:', text); return false; });
+    window.prompt('Copy this link:', text);
+    return Promise.resolve(false);
+  }
   // text     what is in the textarea
   // docs     ppaImport.parse() output, or null before a preview exists
   // modes    slug -> 'add' | 'replace', only consulted for modules we already have
@@ -2670,7 +2889,8 @@ class Component extends DCLogic {
     return {
       id: id, role: u ? u.role : '', name: u ? u.name : '', email: u ? u.email : '', username: u ? u.username : '',
       contact: (db.reminders.prefsOf(id) || {}).contactEmail || '',
-      pin: '', tutorId: tutor ? tutor.id : '', tutees: tutees, busy: false, err: ''
+      link: u ? u.defaultMeetingLink || '' : '',
+      tutorId: tutor ? tutor.id : '', tutees: tutees, busy: false, err: ''
     };
   }
 
@@ -3118,9 +3338,9 @@ class Component extends DCLogic {
             style: { padding: '4px 8px', fontSize: '12px', position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px' }, onClick: onNotifications
           }, this.icon('bell'), R.createElement('span', { className: 'sb-foot-text' }, 'Notifications')) : null,
           onEditName ? R.createElement('button', {
-            type: 'button', className: 'btn btn-ghost', 'data-tip': 'Edit name', 'aria-label': 'Edit your name',
+            type: 'button', className: 'btn btn-ghost', 'data-tip': 'Edit profile', 'aria-label': 'Edit your profile',
             style: { padding: '4px 8px', fontSize: '12px', position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px' }, onClick: onEditName
-          }, this.icon('edit'), R.createElement('span', { className: 'sb-foot-text' }, 'Edit name')) : null,
+          }, this.icon('edit'), R.createElement('span', { className: 'sb-foot-text' }, 'Profile')) : null,
           R.createElement('button', {
             type: 'button', className: 'btn btn-ghost', 'data-tip': 'Log out', 'aria-label': 'Log out',
             style: { padding: '4px 8px', fontSize: '12px', position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px' },
@@ -3176,8 +3396,29 @@ class Component extends DCLogic {
     scheduled: { label: 'Scheduled', bg: '#e3eefb', edge: '#2f6fb5', fg: '#1b4a80' },
     completed: { label: 'Completed', bg: '#e2f3e8', edge: '#1f7a44', fg: '#155d33' },
     cancelled: { label: 'Cancelled', bg: '#ededee', edge: '#8a8a8d', fg: '#6b6b6e' },
-    no_show:   { label: 'No-show',   bg: '#fbe5e3', edge: '#b3261e', fg: '#8c1d18' }
+    no_show:   { label: 'No-show',   bg: '#fbe5e3', edge: '#b3261e', fg: '#8c1d18' },
+    needs_reschedule: { label: 'Needs new time', bg: '#fdf3dc', edge: '#8a5a00', fg: '#5c3d00' }
   };
+  static RSVP_STYLE = {
+    ACCEPTED:  { label: 'Accepted', style: 'border:1px solid #1f7a44;color:#155d33;background:#e2f3e8' },
+    TENTATIVE: { label: 'Maybe',    style: 'border:1px solid #8a5a00;color:#5c3d00;background:#fdf3dc' },
+    DECLINED:  { label: 'Declined', style: 'border:1px solid #b3261e;color:#8c1d18;background:#fbe5e3' }
+  };
+
+  // Where an occurrence (a row, or db.collapseSessions output) stands with
+  // its tutor's confirmation. escalated is the coordinator having been
+  // alerted, which is what the red "Unconfirmed" badge shows.
+  confirmState(s) {
+    const rows = s.members || window.db.getSessionGroup(s.id);
+    const done = rows.find((r) => r.confirmedAt);
+    const live = rows.some((r) => r.status === 'scheduled') && s.start > Date.now();
+    return {
+      confirmed: !!done, at: done ? done.confirmedAt : null, by: done ? done.confirmedBy : '',
+      requestedAt: (rows.find((r) => r.confirmRequestedAt) || {}).confirmRequestedAt || null,
+      escalated: live && !done && rows.some((r) => r.escalatedAt),
+      open: live && !done
+    };
+  }
   // One colour per tutor in the admin's all-tutors view, as the event's left
   // edge; the fill stays the status colour so both read at once.
   static TUTOR_COLORS = ['#5980a6', '#b5651d', '#6a4c93', '#2a9d8f', '#c2185b', '#7c6f00', '#1565c0', '#8d6e63'];
@@ -3187,7 +3428,9 @@ class Component extends DCLogic {
   // anchor  any local date inside the week or month on screen
   // tutor   the admin's filter: '' for every tutor
   // tab     an admin's 'grid' | 'reminders'
-  blankCal() { return { view: 'week', anchor: this.todayLocal(), tutor: '', err: '', tab: 'grid', remBusy: {}, remMsg: '', remRunning: false }; }
+  // relFilter / relRange / relBusy / relMsg: the Reliability tab. relLead,
+  // relEsc, relHours: its schedule form, null until edited.
+  blankCal() { return { view: 'week', anchor: this.todayLocal(), tutor: '', err: '', tab: 'grid', remBusy: {}, remMsg: '', remRunning: false, relFilter: 'all', relRange: '14', relBusy: {}, relMsg: '', relLead: null, relEsc: null, relHours: null }; }
   blankAvailForm() { return { weekday: '2', start: '15:00', end: '18:00' }; }
 
   // The create/edit form. `init` is { id } to edit a session, or any of
@@ -3203,7 +3446,12 @@ class Component extends DCLogic {
         id: s.id, tutorId: s.tutorId, tuteeIds: db.getSessionGroup(s.id).map((r) => r.tuteeId),
         date: db.localDate(s.start), time: db.localTime(s.start),
         duration: preset ? String(minutes) : 'custom', custom: preset ? '' : String(minutes),
-        location: s.location, notes: s.notes, repeat: false, weeks: '8', every: '1',
+        // A link typed into Location before there was a link field counts as
+        // the link; plain text there was a place.
+        meetingLink: s.meetingLink || (/^https:\/\//i.test(s.location) ? s.location : ''),
+        inPerson: !s.meetingLink && !!s.location && !/^https?:\/\//i.test(s.location) && !/^(zoom|google meet|meet|online)$/i.test(s.location.trim()),
+        location: /^https?:\/\//i.test(s.location) || /^(zoom|google meet|meet|online)$/i.test(String(s.location).trim()) ? '' : s.location,
+        notes: s.notes, repeat: false, weeks: '8', every: '1',
         scope: 'one', err: '', busy: false
       };
     }
@@ -3214,6 +3462,7 @@ class Component extends DCLogic {
       id: '', tutorId: tutorId, tuteeIds: tuteeId ? [tuteeId] : [],
       date: (init && init.date) || this.todayLocal(), time: (init && init.time) || '16:00',
       duration: '60', custom: '', location: '', notes: '', repeat: false, weeks: '8', every: '1',
+      meetingLink: tutorId && db.getUser(tutorId) ? db.getUser(tutorId).defaultMeetingLink || '' : '', inPerson: false,
       scope: 'one', err: '', busy: false
     };
   }
@@ -3258,6 +3507,137 @@ class Component extends DCLogic {
   }
 
   // The admin's Calendar → Reminders tab.
+  // The latest calendar reply per person for this occurrence, as tags.
+  rsvpChips(sessionId) {
+    const db = window.db;
+    if (!db.reminders.rsvpsForSession) return [];
+    return db.reminders.rsvpsForSession(sessionId).map((r) => {
+      const u = db.getUser(r.profileId), st = Component.RSVP_STYLE[r.status] || Component.RSVP_STYLE.TENTATIVE;
+      const who = u ? (u.role === 'tutor' ? 'Tutor' : u.name.split(' ')[0]) : 'Someone';
+      return { text: who + ': ' + st.label, style: st.style, title: (u ? u.name : 'Deleted account') + ' replied ' + st.label.toLowerCase() + ' ' + this.fmtStamp(r.at) };
+    });
+  }
+
+  // Calendar → Reliability (admin): for each upcoming occurrence, did the
+  // invites go out, has the tutor confirmed, is there somewhere to meet.
+  reliabilityVals(CAL, setCal, openPop) {
+    const db = window.db, RM = db.reminders, v = {}, C = Component, now = Date.now();
+    const nameOf = (id) => { const u = id && db.getUser(id); return u ? u.name : 'Deleted account'; };
+    const sch = RM.schedule();
+    v.relUnavailable = !RM.invitesReady();
+    v.relUnavailableText = 'Invite status is not available: run migration 014 and deploy send-session-invite. Confirmations and links below still show.';
+    const days = Number(CAL.relRange) || 14;
+    const occ = db.collapseSessions(db.getSessions({ from: now, to: now + days * 86400000 }))
+      .filter((s) => s.status === 'scheduled' || s.status === 'needs_reschedule')
+      .sort((a, b) => a.start - b.start);
+    const leadMs = sch.confirmLeadHours * 3600000;
+    const info = occ.map((s) => {
+      const cs = this.confirmState(s);
+      const invites = RM.invitesReady() ? RM.invitesForSession(s.id) : [];
+      // Everyone who should have the event: each tutee, and the tutor.
+      const wanted = s.members.length + 1;
+      const sent = invites.filter((i) => i.status === 'sent' && i.method === 'REQUEST');
+      const failed = invites.filter((i) => i.status === 'failed');
+      const skipped = invites.filter((i) => i.status === 'skipped');
+      const pending = invites.filter((i) => i.status === 'pending');
+      const inviteState = !RM.invitesReady() ? 'unknown' : failed.length ? 'failed' : sent.length >= wanted ? 'sent'
+        : sent.length ? 'partial' : skipped.length ? 'skipped' : pending.length ? 'pending' : 'none';
+      const hasLink = !!s.meetingLink, inPerson = !hasLink && !!s.location;
+      return {
+        s: s, cs: cs, invites: invites, inviteState: inviteState, wanted: wanted, sentCount: sent.length,
+        failed: failed, skipped: skipped, hasLink: hasLink, inPerson: inPerson,
+        inWindow: s.start - now <= leadMs
+      };
+    });
+    const isProblem = (x) => x.inviteState === 'failed' || x.inviteState === 'none' || x.inviteState === 'skipped' || x.inviteState === 'partial'
+      || (!x.hasLink && !x.inPerson) || (x.inWindow && x.cs.open) || x.s.status === 'needs_reschedule';
+    const noLink = info.filter((x) => !x.hasLink && !x.inPerson);
+    const unconfirmed = info.filter((x) => x.inWindow && x.cs.open);
+    const needsTime = info.filter((x) => x.s.status === 'needs_reschedule');
+    const badInvite = info.filter((x) => x.inviteState === 'failed' || x.inviteState === 'skipped');
+    const red = 'border:1px solid #b3261e;background:#fbe5e3;color:#8c1d18';
+    const amber = 'border:1px solid #8a5a00;background:#fdf3dc;color:#5c3d00';
+    const ok = 'border:1px solid #1f7a44;background:#e2f3e8;color:#155d33';
+    const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);
+    v.relBanners = [
+      unconfirmed.length ? { text: n(unconfirmed.length, 'session', 'sessions') + ' inside the ' + sch.confirmLeadHours + 'h window the tutor hasn’t confirmed', style: red, f: 'unconfirmed' } : null,
+      noLink.length ? { text: n(noLink.length, 'session has', 'sessions have') + ' no meeting link', style: red, f: 'nolink' } : null,
+      needsTime.length ? { text: n(needsTime.length, 'session needs', 'sessions need') + ' a new time', style: amber, f: 'reschedule' } : null,
+      badInvite.length ? { text: n(badInvite.length, 'session’s invites', 'sessions’ invites') + ' failed or were skipped', style: amber, f: 'invite' } : null,
+      !unconfirmed.length && !noLink.length && !needsTime.length && !badInvite.length && occ.length ? { text: 'Everything in the next ' + days + ' days looks ready', style: ok, f: 'all' } : null
+    ].filter(Boolean).map((b) => Object.assign(b, { pick: () => setCal({ relFilter: b.f }) }));
+    const filters = {
+      all: () => true, problems: isProblem,
+      unconfirmed: (x) => x.inWindow && x.cs.open, notconfirmed: (x) => x.cs.open,
+      nolink: (x) => !x.hasLink && !x.inPerson, invite: (x) => x.inviteState !== 'sent' && x.inviteState !== 'unknown',
+      reschedule: (x) => x.s.status === 'needs_reschedule', declined: (x) => RM.rsvpsForSession(x.s.id).some((r) => r.status === 'DECLINED')
+    };
+    v.relFilter = filters[CAL.relFilter] ? CAL.relFilter : 'all';
+    v.onRelFilter = (e) => setCal({ relFilter: e.target.value });
+    v.relFilterOpts = [['all', 'All upcoming'], ['problems', 'Anything needing attention'], ['unconfirmed', 'Unconfirmed, inside the window'],
+      ['notconfirmed', 'Not confirmed yet'], ['nolink', 'No meeting link'], ['invite', 'Invite not sent'], ['reschedule', 'Needs a new time'], ['declined', 'Someone declined']]
+      .map(([id, label]) => ({ id: id, label: label }));
+    v.relRange = String(days); v.onRelRange = (e) => setCal({ relRange: e.target.value });
+    v.relRangeOpts = [['2', 'Next 2 days'], ['7', 'Next 7 days'], ['14', 'Next 14 days'], ['30', 'Next 30 days']].map(([id, label]) => ({ id: id, label: label }));
+    const shown = info.filter(filters[v.relFilter]);
+    v.relCountText = shown.length + ' of ' + n(info.length, 'session', 'sessions');
+    v.relEmpty = !shown.length;
+    v.relEmptyText = info.length ? 'Nothing matches that filter.' : 'No sessions scheduled in this range.';
+    const busy = CAL.relBusy || {};
+    v.relBusy = !!busy._all;
+    v.relMsg = CAL.relMsg; v.relHasMsg = !!CAL.relMsg;
+    v.relReload = () => { setCal({ relBusy: { _all: true } }); db.reminders.reload().then(() => setCal({ relBusy: {} }), () => setCal({ relBusy: {} })); };
+    const inviteText = {
+      sent: ['Sent', ok], partial: ['Partly sent', amber], failed: ['Failed', red], skipped: ['Skipped', amber],
+      pending: ['Queued', amber], none: ['Not sent', red], unknown: ['—', '']
+    };
+    v.relRows = shown.map((x) => {
+      const s = x.s, it = inviteText[x.inviteState], st = C.SESSION_STATUS[s.status] || C.SESSION_STATUS.scheduled;
+      const problems = x.failed.concat(x.skipped).map((i) => nameOf(i.recipientId) + ': ' + (i.error || i.status));
+      const lastSent = x.invites.filter((i) => i.sentAt).map((i) => i.sentAt).sort((a, b) => b - a)[0];
+      return {
+        when: new Date(s.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + this.fmtSpan(s),
+        who: (s.members.length > 1 ? s.members.map((m) => nameOf(m.tuteeId)).join(', ') : nameOf(s.tuteeId)) + ' with ' + nameOf(s.tutorId),
+        open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(s.id); },
+        hasStatus: s.status !== 'scheduled', statusLabel: st.label, statusStyle: 'background:' + st.bg + ';color:' + st.fg + ';border:1px solid ' + st.edge,
+        inviteLabel: it[0] + (x.inviteState === 'partial' || x.inviteState === 'sent' ? ' (' + x.sentCount + '/' + x.wanted + ')' : ''), inviteStyle: it[1],
+        inviteDetail: problems.length ? problems.join('; ') : lastSent ? 'last ' + this.fmtStamp(lastSent) : '',
+        confirmLabel: x.cs.confirmed ? 'Confirmed' : s.status === 'needs_reschedule' ? 'Asked to reschedule' : x.cs.escalated ? 'Unconfirmed' : 'Not yet',
+        confirmStyle: x.cs.confirmed ? ok : x.cs.escalated || s.status === 'needs_reschedule' ? red : x.inWindow ? amber : '',
+        confirmDetail: x.cs.confirmed ? this.fmtStamp(x.cs.at) : x.cs.requestedAt ? 'asked ' + this.fmtStamp(x.cs.requestedAt) : x.inWindow ? '' : 'asks ' + this.fmtStamp(s.start - leadMs),
+        linkLabel: x.hasLink ? 'Yes' : x.inPerson ? 'In person' : 'No link', linkStyle: x.hasLink || x.inPerson ? ok : red,
+        chips: this.rsvpChips(s.id),
+        busy: !!busy[s.id] || !RM.invitesReady(),
+        resend: () => {
+          setCal({ relBusy: Object.assign({}, this.state.cal.relBusy, { [s.id]: true }), relMsg: '' });
+          const done = (msg) => setCal({ relBusy: Object.assign({}, this.state.cal.relBusy, { [s.id]: false }), relMsg: msg });
+          db.reminders.resendInvite(s.id).then(
+            (out) => done('Invite resent for ' + nameOf(s.tuteeId) + ' with ' + nameOf(s.tutorId) + (out && out.sent != null ? ': ' + out.sent + ' sent' + (out.failed ? ', ' + out.failed + ' failed' : '') + (out.skipped ? ', ' + out.skipped + ' skipped' : '') : '') + '.'),
+            (err) => done((err && err.message) || 'Could not resend the invite.')
+          );
+        }
+      };
+    });
+    // The schedule form: what's typed, else what's saved.
+    v.relLead = CAL.relLead != null ? CAL.relLead : String(sch.confirmLeadHours);
+    v.relEsc = CAL.relEsc != null ? CAL.relEsc : String(sch.escalateHours);
+    v.relHours = CAL.relHours != null ? CAL.relHours : sch.tutorHours.join(', ');
+    v.onRelLead = (e) => setCal({ relLead: e.target.value });
+    v.onRelEsc = (e) => setCal({ relEsc: e.target.value });
+    v.onRelHours = (e) => setCal({ relHours: e.target.value });
+    v.relSaveSchedule = () => {
+      const hours = String(v.relHours).split(/[,\s]+/).filter(Boolean).map(Number);
+      if (hours.some((h) => !isFinite(h))) { setCal({ relMsg: 'Tutor reminders: numbers of hours, separated by commas, like 24, 3.' }); return; }
+      if (Number(v.relEsc) >= Number(v.relLead)) { setCal({ relMsg: 'The alert has to come before the session: make it fewer hours than the confirmation lead.' }); return; }
+      setCal({ relBusy: { _all: true }, relMsg: '' });
+      db.reminders.saveSchedule({ confirmLeadHours: Number(v.relLead), escalateHours: Number(v.relEsc), tutorHours: hours }).then(
+        () => setCal({ relBusy: {}, relLead: null, relEsc: null, relHours: null, relMsg: 'Schedule saved. It applies from the next scheduler run.' }),
+        (err) => setCal({ relBusy: {}, relMsg: (err && err.message) || 'That did not save.' })
+      );
+    };
+    return v;
+  }
+
   reminderVals(CAL, setCal) {
     const db = window.db, RM = db.reminders, v = {};
     const nameOf = (id) => { const u = id && db.getUser(id); return u ? u.name : 'Deleted account'; };
@@ -3413,14 +3793,18 @@ class Component extends DCLogic {
       }, extra || {});
     };
     const badge = (s) => {
-      const b = g.badgeOf(s);
-      if (!b) return null;
-      return R.createElement('span', {
+      const b = g.badgeOf(s), flag = g.flagOf ? g.flagOf(s) : '';
+      const flagEl = flag ? R.createElement('span', {
+        className: 'cal-flag', title: 'The tutor has not confirmed, and the coordinator has been alerted',
+        style: { marginLeft: '4px', fontSize: '10px', padding: '0 4px', border: '1px solid #b3261e', color: '#fff', background: '#b3261e', textDecoration: 'none', display: 'inline-block' }
+      }, flag) : null;
+      if (!b) return flagEl;
+      return R.createElement(R.Fragment, null, flagEl, R.createElement('span', {
         title: b.done ? 'Session log submitted' : 'No submitted log for this session',
         style: b.done
           ? { marginLeft: '4px', fontWeight: 700, color: '#1f7a44', textDecoration: 'none', display: 'inline-block' }
           : { marginLeft: '4px', fontSize: '10px', padding: '0 4px', border: '1px solid #8c1d18', color: '#8c1d18', background: '#fff', textDecoration: 'none', display: 'inline-block' }
-      }, b.done ? '\u2713' : 'Log needed');
+      }, b.done ? '\u2713' : 'Log needed'));
     };
     const pick = (id) => (e) => { e.stopPropagation(); g.onEvent(id); };
 
@@ -3586,7 +3970,11 @@ class Component extends DCLogic {
     // being resolved we show the splash, never the login card — otherwise a
     // signed-in reload flashes "log in" and then jumps.
     const booting = db ? db.booting() : true;
-    const v = { isBooting: booting, isLogin: !booting && !me, isApp: !booting && !!me };
+    // A fourth: the PIN screen, from a setup link or for someone signed in
+    // who has never chosen a PIN. It comes before everything else.
+    const guard = !!me && me.role !== 'admin' && me.pinSet === false;
+    const onSetup = !booting && (!!st.setup || guard);
+    const v = { isBooting: booting, isSetup: onSetup, isLogin: !booting && !me && !onSetup, isApp: !booting && !!me && !onSetup };
     // Decided at the bottom of this function, once the problem screen has said
     // whether this problem is allowed a calculator. Set here too, so the early
     // return below leaves no undefined hole.
@@ -3649,6 +4037,87 @@ class Component extends DCLogic {
       }));
     };
     v.loginErr = L.err; v.hasErr = !!L.err;
+    // "Forgot PIN?": the same answer whether or not the account exists.
+    v.fpIsOpen = !!L.fpOpen; v.fpClosed = !L.fpOpen;
+    v.fpOpen = (e) => { if (e && e.preventDefault) e.preventDefault(); setLogin({ fpOpen: true, fpMsg: '', fpId: L.tab === 'tutor' ? L.username : L.email }); };
+    v.fpCancel = (e) => { if (e && e.preventDefault) e.preventDefault(); setLogin({ fpOpen: false, fpMsg: '' }); };
+    v.fpId = L.fpId; v.onFpId = F('login', 'fpId');
+    v.fpBusy = !!L.fpBusy;
+    v.fpMsg = L.fpMsg; v.fpHasMsg = !!L.fpMsg;
+    v.fpSend = () => {
+      const cur = this.state.login;
+      if (cur.fpBusy || noDb()) return;
+      if (!String(cur.fpId).trim()) { setLogin({ fpMsg: 'Enter your email or username.' }); return; }
+      setLogin({ fpBusy: true, fpMsg: '' });
+      db.auth.forgotPin(cur.fpId).then(
+        (out) => setLogin({ fpBusy: false, fpMsg: out.message || 'If that account exists, we sent a link. Check your email.' }),
+        (err) => setLogin({ fpBusy: false, fpMsg: errText(err) || 'That did not work. Try again in a minute.' })
+      );
+    };
+
+    // ---- the PIN screen ----
+    if (onSetup) {
+      const SU = st.setup || this.blankSetup('');
+      const setSU = (patch) => this.setState({ setup: Object.assign({}, this.state.setup || this.blankSetup(''), patch) });
+      const fs = (k) => (e) => setSU({ [k]: e.target.value, err: '' });
+      const prefs = guard && db.reminders.myPrefs ? db.reminders.myPrefs() : null;
+      // The guard knows who it is from the session; a link asks complete-setup.
+      const info = SU.token ? SU.info : {
+        name: me.name, role: me.role === 'tutor' ? 'tutor' : 'tutee', login: me.role === 'tutor' ? me.username : me.email,
+        contact_email: prefs ? (prefs.pendingEmail || prefs.contactEmail) : '', phone: prefs ? prefs.phone : '', meeting_link: me.defaultMeetingLink || '', reset: false
+      };
+      v.suGuard = !SU.token && guard;
+      v.suLoading = !!SU.loading;
+      v.suBroken = !SU.loading && !!SU.broken;
+      v.suReady = !SU.loading && !SU.broken && !!info;
+      v.suKicker = info && info.reset ? 'Choose a new PIN' : 'Set up your account';
+      if (info) {
+        const tutor = info.role === 'tutor';
+        v.suTitle = (info.reset ? 'New PIN for ' : 'Welcome, ') + (info.name || 'there');
+        v.suIntro = 'You sign in with ' + (tutor ? 'the username' : 'your email') + ' \u201c' + info.login + '\u201d and the PIN you choose here.'
+          + (v.suGuard ? ' Your account does not have a PIN of your own yet, so choose one before you go on.' : '');
+        v.suIsTutor = tutor;
+      } else { v.suTitle = ''; v.suIntro = ''; v.suIsTutor = false; }
+      // A tutor's contact fields start from what the link (or the session)
+      // already knows, until they type their own.
+      const val = (k, fallback) => (st.setup && st.setup[k + 'Touched'] ? SU[k] : (SU[k] || fallback || ''));
+      v.suPin = SU.pin; v.onSuPin = (e) => setSU({ pin: e.target.value.replace(/\D/g, '').slice(0, 6), err: '' });
+      v.suPin2 = SU.pin2; v.onSuPin2 = (e) => setSU({ pin2: e.target.value.replace(/\D/g, '').slice(0, 6), err: '' });
+      v.suContact = val('contact', info && info.contact_email); v.onSuContact = (e) => setSU({ contact: e.target.value, contactTouched: true, err: '' });
+      v.suPhone = val('phone', info && info.phone); v.onSuPhone = (e) => setSU({ phone: e.target.value, phoneTouched: true, err: '' });
+      v.suLink = val('link', info && info.meeting_link); v.onSuLink = (e) => setSU({ link: e.target.value, linkTouched: true, err: '' });
+      v.suErr = SU.err; v.suHasErr = !!SU.err && !v.suBroken;
+      v.suBusy = !!SU.busy;
+      v.suSubmitLabel = SU.busy ? 'Saving\u2026' : info && info.reset ? 'Save my new PIN' : 'Finish setup';
+      v.suToLogin = (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ setup: null }); };
+      v.suSignOut = (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ setup: null }); db.auth.signOut(); };
+      v.suSubmit = () => {
+        const cur = Object.assign(this.blankSetup(''), this.state.setup || {});
+        if (cur.busy || !info) return;
+        const problem = Component.pinProblem(cur.pin);
+        if (problem) { setSU({ err: problem }); return; }
+        if (cur.pin !== cur.pin2) { setSU({ err: 'The two PINs do not match.' }); return; }
+        const fields = { pin: cur.pin };
+        if (info.role === 'tutor') {
+          fields.contactEmail = String(v.suContact).trim().toLowerCase();
+          fields.phone = String(v.suPhone).replace(/[\s().-]/g, '');
+          fields.meetingLink = String(v.suLink).trim();
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fields.contactEmail)) { setSU({ err: 'Enter the email address you read: invites and reminders go there.' }); return; }
+          if (fields.phone && !/^\+[1-9][0-9]{6,14}$/.test(fields.phone)) { setSU({ err: 'Enter your mobile number with + and the country code, like +14155550123, or leave it blank.' }); return; }
+          const linkErr = db.meetingLinkProblem(fields.meetingLink);
+          if (linkErr) { setSU({ err: linkErr }); return; }
+        }
+        setSU({ busy: true, err: '' });
+        db.auth.completeSetup(cur.token, fields).then(
+          (out) => this.setState({
+            setup: null, route: this.homeRoute(info.role === 'tutor' ? 'tutor' : 'student'), login: this.blankLogin(),
+            flash: (info.reset ? 'Your new PIN is set.' : 'You\u2019re all set. Sign in next time with ' + info.login + ' and your PIN.')
+              + (out.verify_sent_to ? ' We emailed ' + out.verify_sent_to + ' a link to confirm it \u2014 open it so invites and reminders reach you.' : '')
+          }),
+          (err) => setSU({ busy: false, err: (err && err.message) || 'That did not save.' })
+        );
+      };
+    }
     // Both overlays sit outside every screen, and the sidebar's classes have to
     // come off <html> on the way back to the login card, so all three are
     // settled before the early return.
@@ -3661,9 +4130,10 @@ class Component extends DCLogic {
     v.hasLinkAction = !!LA;
     if (LA) {
       const info = LA.info || {};
-      v.laKicker = info.kind === 'verify' ? 'Confirm your email' : info.kind === 'complete' ? 'Mark session completed' : 'Email link';
+      v.laKicker = info.kind === 'verify' ? 'Confirm your email' : info.kind === 'complete' ? 'Mark session completed'
+        : info.kind === 'confirm' ? 'Confirm your session' : info.kind === 'reschedule' ? 'Ask to reschedule' : 'Email link';
       v.laTitle = info.what || (LA.busy ? 'Checking the link…' : 'This link cannot be used');
-      v.laNote = !LA.done && info.state !== 'ready' && info.message ? info.message : '';
+      v.laNote = !LA.done && info.message ? info.message : '';
       v.laHasNote = !!v.laNote;
       v.laDone = LA.done; v.laIsDone = !!LA.done;
       v.laErr = LA.err; v.laHasErr = !!LA.err;
@@ -3674,7 +4144,9 @@ class Component extends DCLogic {
       v.laClose = () => this.setState({ linkAction: null });
       v.laStop = (e) => { if (e && e.stopPropagation) e.stopPropagation(); };
     }
-    if (!me) return v;
+    if (!me || onSetup) return v;
+    v.hasFlash = !!st.flash; v.flashText = st.flash;
+    v.flashClose = () => this.setState({ flash: '' });
 
     // ---- app shell ----
     v.roleLabel = me.role === 'student' ? 'Student' : me.role === 'tutor' ? 'Tutor' : 'Admin';
@@ -3714,7 +4186,7 @@ class Component extends DCLogic {
       activeTab,
       (name) => (name ? go(name)() : this.setState({ route: this.homeRoute(me.role) })),
       v.roleLabel,
-      me.role === 'tutor' ? () => this.setState({ nameEdit: { value: me.name, busy: false, err: '' } }) : null,
+      me.role === 'tutor' ? () => this.setState({ nameEdit: { value: me.name, link: me.defaultMeetingLink || '', busy: false, err: '' } }) : null,
       me.role !== 'admin' ? () => this.openNotif() : null);
 
     // Both viewer screens need a context; a route the caller may not see, or
@@ -3807,7 +4279,13 @@ class Component extends DCLogic {
           toggle: () => { const T = Object.assign({}, this.state.userEdit.tutees); if (T[t.id]) delete T[t.id]; else T[t.id] = true; setUE({ tutees: T, err: '' }); }
         };
       });
-      v.uePin = UE.pin; v.onUePin = fu('pin');
+      v.ueLink = UE.link; v.onUeLink = fu('link');
+      const noLink = !String(UE.link || '').trim();
+      v.ueLinkStyle = noLink ? 'border-color:#b3261e;background:#fbe5e3' : '';
+      v.ueLinkHint = noLink ? 'Missing: sessions booked for this tutor without a link of their own will have no Join button.' : 'Their own Zoom / Meet room, used for any session booked without a link.';
+      v.ueLinkHintStyle = noLink ? 'color:#8c1d18' : 'opacity:0.6';
+      v.uePinNote = ueUser.pinSet ? 'Admins do not set PINs. Use Reset PIN on the Users tab to send them a link to choose a new one.'
+        : 'They have not chosen a PIN yet. Use Resend invite or Copy setup link on the Users tab.';
       v.ueErr = UE.err; v.ueHasErr = !!UE.err;
       v.ueBusy = UE.busy;
       v.ueSaveLabel = UE.busy ? 'Saving\u2026' : 'Save changes';
@@ -3839,18 +4317,18 @@ class Component extends DCLogic {
           const contact = String(cur.contact || '').trim().toLowerCase();
           if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) { setUE({ err: 'Enter a valid contact email, or leave it blank.' }); return; }
           if (contact !== ((db.reminders.prefsOf(cur.id) || {}).contactEmail || '')) patch.contactEmail = contact;
+          const link = String(cur.link || '').trim();
+          const linkErr = db.meetingLinkProblem(link);
+          if (linkErr) { setUE({ err: linkErr }); return; }
+          if (link !== (u.defaultMeetingLink || '')) patch.meetingLink = link;
         }
-        const pin = cur.pin.trim();
-        if (pin && pin.length < 4) { setUE({ err: 'A PIN needs at least 4 characters.' }); return; }
-        if (pin) patch.pin = pin;
         if (!Object.keys(patch).length) { this.setState({ userEdit: null }); return; }
         setUE({ busy: true, err: '' });
         db.updateUser(cur.id, patch).then(
           () => {
             this.setState({ userEdit: null });
             setAdminMsg('Saved changes to \u201c' + name + '\u201d.'
-              + (patch.username ? ' They now sign in as \u201c' + patch.username + '\u201d.' : '')
-              + (pin ? ' Their PIN is now ' + pin + ' \u2014 note it now, it cannot be shown again.' : ''));
+              + (patch.username ? ' They now sign in as \u201c' + patch.username + '\u201d.' : ''));
           },
           (err) => setUE({ busy: false, err: (err && err.message) || 'Could not save those changes.' })
         );
@@ -3919,6 +4397,7 @@ class Component extends DCLogic {
     if (v.hasNameEdit) {
       const setNE = (patch) => this.setState({ nameEdit: Object.assign({}, this.state.nameEdit, patch) });
       v.neValue = NE.value; v.onNeValue = (e) => setNE({ value: e.target.value, err: '' });
+      v.neLink = NE.link || ''; v.onNeLink = (e) => setNE({ link: e.target.value, err: '' });
       v.neErr = NE.err; v.neHasErr = !!NE.err; v.neBusy = NE.busy;
       v.neClose = () => { if (!(this.state.nameEdit && this.state.nameEdit.busy)) this.setState({ nameEdit: null }); };
       v.neStop = stopProp;
@@ -3928,9 +4407,13 @@ class Component extends DCLogic {
         const next = cur.value.trim();
         if (!next) { setNE({ err: 'Your name cannot be blank.' }); return; }
         if (next.length > 80) { setNE({ err: 'Keep it under 80 characters.' }); return; }
-        if (next === me.name) { this.setState({ nameEdit: null }); return; }
+        const link = String(cur.link || '').trim();
+        const linkErr = db.meetingLinkProblem(link);
+        if (linkErr) { setNE({ err: linkErr }); return; }
+        const nameChanged = next !== me.name, linkChanged = link !== (me.defaultMeetingLink || '');
+        if (!nameChanged && !linkChanged) { this.setState({ nameEdit: null }); return; }
         setNE({ busy: true, err: '' });
-        db.updateMyName(next).then(
+        Promise.all([nameChanged ? db.updateMyName(next) : null, linkChanged ? db.updateMyMeetingLink(link) : null]).then(
           () => this.setState({ nameEdit: null }),
           (err) => setNE({ busy: false, err: (err && err.message) || 'That did not save.' })
         );
@@ -3963,6 +4446,15 @@ class Component extends DCLogic {
       v.nfPhone = NF.phone; v.onNfPhone = (e) => say({ phone: e.target.value });
       v.nfLead = NF.lead; v.onNfLead = (e) => say({ lead: e.target.value });
       v.nfLeadOpts = RM.leadChoices.map((m) => ({ id: String(m), label: (m === 60 ? '1 hour' : m === 120 ? '2 hours' : m + ' minutes') + ' before' }));
+      // A tutor's reminders follow the coordinator's schedule, not a lead of
+      // their own.
+      v.nfHasLead = me.role !== 'tutor';
+      v.nfTutorSchedule = me.role === 'tutor';
+      const sch = RM.schedule ? RM.schedule() : { confirmLeadHours: 24, tutorHours: [24, 3] };
+      const hrs = (h) => (h === 1 ? '1 hour' : h + ' hours');
+      const plain = sch.tutorHours.filter((h) => h !== sch.confirmLeadHours);
+      v.nfTutorScheduleText = 'Tutors get a request to confirm each session ' + hrs(sch.confirmLeadHours) + ' before it'
+        + (plain.length ? ', and a reminder with the join link ' + plain.map(hrs).join(' and ') + ' before.' : '.');
       v.nfErr = NF.err; v.nfHasErr = !!NF.err;
       v.nfMsg = NF.msg; v.nfHasMsg = !!NF.msg;
       v.nfBusy = !!NF.busy;
@@ -3985,7 +4477,7 @@ class Component extends DCLogic {
         if (cur.email !== prefs.email) patch.email = cur.email;
         if (cur.sms !== prefs.sms) patch.sms = cur.sms;
         if (phone !== prefs.phone) patch.phone = phone;
-        if (Number(cur.lead) !== prefs.leadMin) patch.leadMin = Number(cur.lead);
+        if (me.role !== 'tutor' && Number(cur.lead) !== prefs.leadMin) patch.leadMin = Number(cur.lead);
         if (!Object.keys(patch).length) return Promise.resolve(false);
         return RM.savePrefs(patch).then(() => { setNF({ phone: phone }); return true; });
       };
@@ -4685,41 +5177,56 @@ class Component extends DCLogic {
       const AD = st.admin;
       v.tName = AD.tName; v.onTName = F('admin', 'tName');
       v.tUsername = AD.tUsername; v.onTUsername = F('admin', 'tUsername');
-      v.tPin = AD.tPin; v.onTPin = F('admin', 'tPin');
       v.tContact = AD.tContact; v.onTContact = F('admin', 'tContact');
+      v.tLink = AD.tLink; v.onTLink = F('admin', 'tLink');
       const setAdmin = (patch) => this.setState({ admin: Object.assign({}, this.state.admin, patch) });
+      // No PIN on either form: the person chooses their own from the setup
+      // link. A tutor's link is emailed only when there is a contact email;
+      // otherwise the admin copies it and sends it however they reach them.
+      const madeText = (who, out) => '\u201c' + who + '\u201d created. ' + (out.emailed_to
+        ? 'Invite sent to ' + out.emailed_to + '; the link works for 7 days.'
+        : 'No email to send the invite to \u2014 copy the setup link and text it to them. It works for 7 days.')
+        + (out.warning ? ' ' + out.warning : '');
       v.createTutor = () => {
         const A2 = this.state.admin;
-        if (!(A2.tName.trim() && A2.tUsername.trim() && A2.tPin.trim())) { setAdmin({ tMsg: 'Name, username and PIN are all required.' }); return; }
-        const uname = A2.tUsername.trim(), pin = A2.tPin.trim(), contact = A2.tContact.trim().toLowerCase();
-        if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) { setAdmin({ tMsg: 'That contact email does not look right. Leave it blank to add one later.' }); return; }
-        setAdmin({ tMsg: 'Creating \u201c' + uname + '\u201d\u2026' });
-        db.createUser({ role: 'tutor', name: A2.tName.trim(), username: uname, pin: pin, contactEmail: contact }).then(
-          // Supabase only stores the hash, so this is the last time the PIN
-          // can be shown — the roster below cannot read it back.
-          () => setAdmin({ tName: '', tUsername: '', tContact: '', tPin: '', tMsg: 'Tutor \u201c' + uname + '\u201d created. PIN is ' + pin + ' \u2014 note it now, it cannot be shown again.'
-            + (contact ? '' : ' They get no email reminders until a contact email is added.') }),
-          (err) => setAdmin({ tMsg: err.message || 'Could not create that tutor.' })
+        if (A2.tBusy) return;
+        if (!(A2.tName.trim() && A2.tUsername.trim())) { setAdmin({ tMsg: 'A name and a username are required.' }); return; }
+        const uname = A2.tUsername.trim().toLowerCase(), contact = A2.tContact.trim().toLowerCase(), link = A2.tLink.trim();
+        if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) { setAdmin({ tMsg: 'That contact email does not look right. Leave it blank to copy the setup link instead.' }); return; }
+        const linkErr = db.meetingLinkProblem(link);
+        if (linkErr) { setAdmin({ tMsg: linkErr }); return; }
+        setAdmin({ tBusy: true, tSetup: '', tCopied: false, tMsg: 'Creating \u201c' + uname + '\u201d\u2026' });
+        db.createUser({ role: 'tutor', name: A2.tName.trim(), username: uname, contactEmail: contact, meetingLink: link }).then(
+          (out) => setAdmin({ tBusy: false, tName: '', tUsername: '', tContact: '', tLink: '', tSetup: out.setup_link || '', tMsg: 'Tutor ' + madeText(uname, out) }),
+          (err) => setAdmin({ tBusy: false, tMsg: err.message || 'Could not create that tutor.' })
         );
       };
-      v.tMsg = AD.tMsg; v.hasTMsg = !!AD.tMsg;
+      v.tMsg = AD.tMsg; v.hasTMsg = !!AD.tMsg; v.tBusy = !!AD.tBusy;
+      v.hasTSetup = !!AD.tSetup;
+      v.tCopyLabel = AD.tCopied ? 'Copied \u2713' : 'Copy setup link';
+      v.tCopySetup = () => this.copyText(this.state.admin.tSetup).then((ok) => setAdmin({ tCopied: ok }));
       v.sName = AD.sName; v.onSName = F('admin', 'sName');
       v.sEmail = AD.sEmail; v.onSEmail = F('admin', 'sEmail');
-      v.sPin = AD.sPin; v.onSPin = F('admin', 'sPin');
+      v.sTutor = AD.sTutor; v.onSTutor = F('admin', 'sTutor');
+      v.sTutorOpts = [{ id: '', label: 'Link a tutor later' }].concat(db.getUsers().filter((u) => u.role === 'tutor' && u.active)
+        .sort((a, b) => a.name.localeCompare(b.name)).map((t) => ({ id: t.id, label: t.name })));
       v.createStudent = () => {
         const A2 = this.state.admin;
-        if (!(A2.sName.trim() && A2.sEmail.indexOf('@') > 0)) { setAdmin({ sMsg: 'A name and a valid email are required.' }); return; }
-        if (A2.sPin.trim().length < 4) { setAdmin({ sMsg: 'A PIN of at least 4 characters is required.' }); return; }
-        const nm = A2.sName.trim(), pin = A2.sPin.trim();
-        setAdmin({ sMsg: 'Creating \u201c' + nm + '\u201d\u2026' });
-        db.createUser({ role: 'student', name: nm, email: A2.sEmail.trim(), pin: pin }).then(
-          // As with tutors, Supabase stores only the hash, so this is the one
-          // moment the PIN can be read back to the admin.
-          () => setAdmin({ sName: '', sEmail: '', sPin: '', sMsg: 'Tutee \u201c' + nm + '\u201d created. PIN is ' + pin + ' \u2014 note it now, it cannot be shown again. Link them to a tutor below.' }),
-          (err) => setAdmin({ sMsg: err.message || 'Could not create that tutee.' })
+        if (A2.sBusy) return;
+        const email = A2.sEmail.trim().toLowerCase();
+        if (!A2.sName.trim()) { setAdmin({ sMsg: 'A name is required.' }); return; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setAdmin({ sMsg: 'A valid email is required: they sign in with it and their invite goes there.' }); return; }
+        const nm = A2.sName.trim();
+        setAdmin({ sBusy: true, sSetup: '', sCopied: false, sMsg: 'Creating \u201c' + nm + '\u201d\u2026' });
+        db.createUser({ role: 'student', name: nm, email: email, tutorId: A2.sTutor || '' }).then(
+          (out) => setAdmin({ sBusy: false, sName: '', sEmail: '', sSetup: out.setup_link || '', sMsg: 'Tutee ' + madeText(nm, out) }),
+          (err) => setAdmin({ sBusy: false, sMsg: err.message || 'Could not create that tutee.' })
         );
       };
-      v.sMsg = AD.sMsg; v.hasSMsg = !!AD.sMsg;
+      v.sMsg = AD.sMsg; v.hasSMsg = !!AD.sMsg; v.sBusy = !!AD.sBusy;
+      v.hasSSetup = !!AD.sSetup;
+      v.sCopyLabel = AD.sCopied ? 'Copied \u2713' : 'Copy setup link';
+      v.sCopySetup = () => this.copyText(this.state.admin.sSetup).then((ok) => setAdmin({ sCopied: ok }));
       v.uMsg = AD.uMsg; v.hasUMsg = !!AD.uMsg;
       const tutors = db.getUsers().filter((u) => u.role === 'tutor');
       const activeTutors = tutors.filter((t) => t.active);
@@ -4729,9 +5236,57 @@ class Component extends DCLogic {
         if (on) b[id] = true; else delete b[id];
         setAdmin({ busy: b });
       };
-      // The same three actions on every kind of row, so a parent row added
-      // later gets them by being listed, not by being written again.
-      const rowActions = (u) => ({
+      // Where the account is with its PIN, and what can be done about it. A
+      // tutor with no confirmed contact email cannot be mailed, so for them
+      // Copy setup link is the main button.
+      const mailable = (u) => u.role === 'student' || !!((db.reminders.prefsOf(u.id) || {}).verified);
+      const accountActions = (u) => {
+        const now = Date.now(), invited = !u.pinSet && !!u.setupSentAt;
+        const expired = !u.pinSet && u.setupExpires && u.setupExpires < now;
+        const label = u.pinSet ? 'PIN set' : expired ? 'Invite expired' : invited ? 'Invite sent' : 'Not set up';
+        const style = u.pinSet ? 'border:1px solid #1f7a44;color:#155d33;background:#e2f3e8'
+          : expired || !invited ? 'border:1px solid #8a5a00;color:#5c3d00;background:#fdf3dc' : 'border:1px solid #2f6fb5;color:#1b4a80;background:#e3eefb';
+        const copied = !!(this.state.admin.copied || {})[u.id];
+        const run = (work, ok) => () => {
+          setBusy(u.id, true);
+          work().then(
+            (out) => { setBusy(u.id, false); setAdmin({ uMsg: ok(out) }); },
+            (err) => { setBusy(u.id, false); setAdmin({ uMsg: (err && err.message) || 'That did not work.' }); }
+          );
+        };
+        return {
+          acctLabel: label, acctStyle: style,
+          acctDetail: u.pinSet ? '' : (invited ? 'sent ' + this.fmtStamp(u.setupSentAt) : '') + (u.setupExpires && !expired ? (invited ? ' \u00b7 ' : '') + 'link good until ' + this.fmtStamp(u.setupExpires) : ''),
+          canInvite: u.active && !u.pinSet && mailable(u),
+          inviteTitle: 'Email a fresh setup link. The old one stops working.',
+          resendInvite: run(() => db.sendSetup(u.id, false), (out) => 'Invite sent to ' + out.emailed_to + ' for \u201c' + u.name + '\u201d. It works for 7 days.'),
+          canCopy: u.active && !u.pinSet,
+          copyClass: u.role === 'tutor' && !mailable(u) ? 'btn btn-primary' : 'btn btn-ghost',
+          copyLabel: copied ? 'Copied \u2713' : 'Copy setup link',
+          copyLink: run(() => db.setupLink(u.id).then((link) => this.copyText(link).then((ok) => {
+            const c = Object.assign({}, this.state.admin.copied || {});
+            c[u.id] = ok;
+            setAdmin({ copied: c });
+            return ok;
+          })), (ok) => (ok ? 'Setup link for \u201c' + u.name + '\u201d copied' : 'Setup link for \u201c' + u.name + '\u201d ready') + '. It works for 7 days; any earlier link stops working.'),
+          canReset: u.active && u.pinSet && u.role !== 'admin',
+          resetPin: () => openDialog({
+            kicker: 'Reset PIN',
+            title: u.name,
+            body: mailable(u)
+              ? 'Email ' + u.name + ' a link to choose a new PIN? Their current PIN keeps working until they use it.'
+              : u.name + ' has no confirmed contact email, so the link cannot be emailed. Copy it instead and send it to them yourself.',
+            lines: ['The link works for 24 hours.'],
+            confirmLabel: mailable(u) ? 'Send link' : 'Copy link',
+            run: () => (mailable(u)
+              ? db.sendSetup(u.id, true).then((out) => setAdmin({ uMsg: 'PIN reset link sent to ' + out.emailed_to + '.' }))
+              : db.setupLink(u.id).then((link) => this.copyText(link)).then(() => setAdmin({ uMsg: 'Setup link for \u201c' + u.name + '\u201d copied. It works for 7 days.' })))
+          })
+        };
+      };
+      // The same actions on every kind of row, so a role added later gets
+      // them by being listed, not by being written again.
+      const rowActions = (u) => Object.assign({
         inactive: !u.active,
         nameStyle: u.active ? '' : 'opacity:0.55',
         busy: busyRow(u.id),
@@ -4744,7 +5299,7 @@ class Component extends DCLogic {
             (err) => { setBusy(u.id, false); setAdmin({ uMsg: (err && err.message) || 'Could not reactivate that account.' }); }
           );
         }
-      });
+      }, accountActions(u));
       // username is nullable in profiles (admins created by hand have none),
       // so render a dash rather than an empty cell.
       // The badge only once reminders have loaded, so a project without 013
@@ -4755,7 +5310,8 @@ class Component extends DCLogic {
         return Object.assign({
           name: t.name || '—', username: t.username || '—', count: db.getStudentsOf(t.id).length,
           contact: prefs && prefs.contactEmail ? prefs.contactEmail + (prefs.verified ? '' : ' (unconfirmed)') : '—',
-          noEmail: remReady && !(prefs && prefs.contactEmail)
+          noEmail: remReady && !(prefs && prefs.contactEmail),
+          link: t.defaultMeetingLink, hasLink: !!t.defaultMeetingLink, noLink: !t.defaultMeetingLink
         }, rowActions(t));
       });
       // A deactivated tutor is not offered as a new link; one already linked
@@ -5347,13 +5903,16 @@ class Component extends DCLogic {
       return { done: done === states.length, count: done, of: states.length };
     };
     const whenText = (s) => new Date(s.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' \u00b7 ' + this.fmtSpan(s);
+    // The UIDs the emailed invites use (send-session-invite), so importing
+    // this file updates the invited event rather than adding a second one: a
+    // tutee's own row, a solo session's row, a group's one event for its tutor.
     const icsEvent = (s) => ({
-      uid: (s.groupId || s.id) + '@peerprepacademy',
+      uid: s.groupId && me.role !== 'student' ? 'grp-' + s.groupId + '@peerprepacademy.com' : (s.icsUid || s.id + '@peerprepacademy.com'),
       start: s.start, end: s.end, cancelled: s.status === 'cancelled',
       summary: me.role === 'student' ? (s.groupId ? 'Group tutoring with ' : 'Tutoring with ') + tutorName(s.tutorId)
         : isGroupOf(s) ? 'Group tutoring: ' + membersOf(s).map((r) => personName(r.tuteeId)).join(', ') : 'Tutoring: ' + personName(s.tuteeId),
-      location: s.location,
-      description: [me.role === 'admin' ? 'Tutor: ' + personName(s.tutorId) : '', s.notes].filter(Boolean).join('\n')
+      location: s.meetingLink || s.location,
+      description: [me.role === 'admin' ? 'Tutor: ' + personName(s.tutorId) : '', s.meetingLink ? 'Join: ' + s.meetingLink : '', s.notes].filter(Boolean).join('\n')
     });
     const openPop = (id) => this.setState({ calPop: { id: id, busy: false, err: '' } });
     const openForm = (init) => this.setState({ calForm: this.blankCalForm(init), calPop: null });
@@ -5405,17 +5964,20 @@ class Component extends DCLogic {
       }
       v.calIsAdmin = me.role === 'admin';
       v.calTabRem = v.calIsAdmin && CAL.tab === 'reminders';
-      v.calTabGrid = !v.calTabRem;
+      v.calTabRel = v.calIsAdmin && CAL.tab === 'reliability';
+      v.calTabGrid = !v.calTabRem && !v.calTabRel;
       v.calPickGrid = () => setCal({ tab: 'grid' });
       v.calPickRem = () => { setCal({ tab: 'reminders', remMsg: '' }); db.reminders.reload(); };
+      v.calPickRel = () => { setCal({ tab: 'reliability', relMsg: '' }); db.reminders.reload(); };
       if (v.calTabRem) Object.assign(v, this.reminderVals(CAL, setCal));
+      if (v.calTabRel) Object.assign(v, this.reliabilityVals(CAL, setCal, openPop));
       v.calTutor = CAL.tutor;
       v.calTutorOpts = [{ id: '', label: 'All tutors' }].concat(tutorsSorted.map((t) => ({ id: t.id, label: t.name })));
       v.onCalTutor = (e) => setCal({ tutor: e.target.value });
       v.calCanWrite = canSchedule;
       v.calNew = () => openForm({ date: CAL.anchor >= this.todayLocal() ? CAL.anchor : this.todayLocal(), tutorId: calTutor });
       v.calErr = CAL.err; v.calHasErr = !!CAL.err;
-      v.calStatusLegend = ['scheduled', 'completed', 'cancelled', 'no_show'].map((k) => ({
+      v.calStatusLegend = ['scheduled', 'needs_reschedule', 'completed', 'cancelled', 'no_show'].map((k) => ({
         label: SST[k].label,
         style: 'background:' + SST[k].bg + ';color:' + SST[k].fg + ';border-left:4px solid ' + SST[k].edge + (k === 'cancelled' ? ';text-decoration:line-through' : '')
       }));
@@ -5437,6 +5999,7 @@ class Component extends DCLogic {
         labelOf: labelOf,
         edgeOf: (s) => (allTutors ? tutorColor(s.tutorId) : null),
         badgeOf: (s) => logState(s),
+        flagOf: (s) => (staff && this.confirmState(s).escalated ? 'Unconfirmed' : ''),
         onEvent: openPop,
         onSlot: (iso, time) => openForm({ date: iso, time: time, tutorId: calTutor }),
         onMove: (id, start) => {
@@ -5504,6 +6067,24 @@ class Component extends DCLogic {
       v.popTime = this.fmtSpan(s) + ' (' + Math.round((s.end - s.start) / 60000) + ' min)';
       v.popTutorLine = me.role === 'admin' ? 'Tutor: ' + personName(s.tutorId) : '';
       v.popHasTutorLine = !!v.popTutorLine;
+      v.popJoin = s.meetingLink || '';
+      v.popHasJoin = !!s.meetingLink && s.status !== 'cancelled';
+      const cs = this.confirmState(s);
+      const showConfirm = me.role !== 'student' && (s.status === 'scheduled' || s.status === 'needs_reschedule') && s.start > nowMs;
+      v.popHasConfirm = showConfirm;
+      v.popConfirmText = s.status === 'needs_reschedule' ? 'The tutor asked for a new time.'
+        : cs.confirmed ? '\u2713 Confirmed by ' + (cs.by ? personName(cs.by) : 'the tutor') + ' ' + this.fmtStamp(cs.at)
+        : cs.escalated ? 'Unconfirmed \u2014 the coordinator has been alerted'
+        : cs.requestedAt ? 'Waiting for the tutor to confirm (asked ' + this.fmtStamp(cs.requestedAt) + ')'
+        : 'Not confirmed yet';
+      v.popConfirmStyle = cs.confirmed ? 'color:#155d33' : cs.escalated || s.status === 'needs_reschedule' ? 'color:#8c1d18;font-weight:600' : 'opacity:0.75';
+      const mayConfirm = (me.role === 'tutor' && s.tutorId === me.id) || me.role === 'admin';
+      v.popCanConfirm = showConfirm && mayConfirm && cs.open;
+      v.popCanReschedule = showConfirm && mayConfirm && s.status === 'scheduled';
+      v.popConfirm = act(() => db.confirmSession(s.id));
+      v.popReschedule = act(() => db.requestReschedule(s.id));
+      const chips = this.rsvpChips(s.id);
+      v.popRsvps = chips; v.popHasRsvps = me.role !== 'student' && chips.length > 0;
       v.popHasLoc = !!s.location;
       v.popLocIsLink = /^https?:\/\//i.test(s.location);
       v.popLocText = !v.popLocIsLink;
@@ -5597,7 +6178,10 @@ class Component extends DCLogic {
       v.onFmTutor = (e) => {
         const tid = e.target.value;
         const linked = db.getStudentsOf(tid).map((x) => x.id);
-        setFM({ tutorId: tid, tuteeIds: this.state.calForm.tuteeIds.filter((t) => linked.indexOf(t) >= 0), err: '' });
+        // The link follows the tutor unless someone typed one of their own.
+        const cur = this.state.calForm, oldDefault = (db.getUser(cur.tutorId) || {}).defaultMeetingLink || '';
+        const link = !cur.meetingLink || cur.meetingLink === oldDefault ? ((db.getUser(tid) || {}).defaultMeetingLink || '') : cur.meetingLink;
+        setFM({ tutorId: tid, meetingLink: link, tuteeIds: cur.tuteeIds.filter((t) => linked.indexOf(t) >= 0), err: '' });
       };
       // The tutor's active tutees, plus anyone already on the session who no
       // longer is, so editing it does not silently drop them.
@@ -5657,7 +6241,12 @@ class Component extends DCLogic {
       v.fmIsCustom = FM.duration === 'custom';
       v.fmCustom = FM.custom; v.onFmCustom = ff('custom');
       v.fmLoc = FM.location; v.onFmLoc = ff('location');
-      v.fmLocPresets = ['Zoom', 'In person', 'Google Meet'].map((p) => ({ label: p, pick: () => setFM({ location: p, err: '' }) }));
+      v.fmInPerson = !!FM.inPerson; v.fmOnline = !FM.inPerson;
+      v.onFmInPerson = (e) => setFM({ inPerson: !!e.target.checked, err: '' });
+      v.fmLink = FM.meetingLink || ''; v.onFmLink = ff('meetingLink');
+      const tDefault = FM.tutorId ? (db.getUser(FM.tutorId) || {}).defaultMeetingLink || '' : '';
+      v.fmLinkHint = !tDefault ? 'This tutor has no default room. Paste the Zoom or Meet link, or tick In person.'
+        : FM.meetingLink === tDefault ? 'The tutor\u2019s usual room. Change it for this session if needed.' : 'Invites and the Join button use this link.';
       v.fmNotes = FM.notes; v.onFmNotes = ff('notes');
       v.fmIsNew = !editing;
       v.fmRepeat = !!FM.repeat;
@@ -5690,15 +6279,22 @@ class Component extends DCLogic {
         if (!FM.date || !FM.time) { setFM({ err: 'Choose a date and a start time.' }); return; }
         if (!(minutes >= 5 && minutes <= 720)) { setFM({ err: 'Enter a length between 5 and 720 minutes.' }); return; }
         if (FM.repeat && !(count >= 2 && count <= 26)) { setFM({ err: 'Repeat for 2 to 26 sessions.' }); return; }
+        // Online needs a link; in person needs a place. One or the other.
+        const link = FM.inPerson ? '' : String(FM.meetingLink || '').trim();
+        const place = FM.inPerson ? String(FM.location || '').trim() : '';
+        if (FM.inPerson && !place) { setFM({ err: 'Say where the session is, or untick In person and add a meeting link.' }); return; }
+        if (!FM.inPerson && !link) { setFM({ err: 'Add a meeting link, or tick In person.' }); return; }
+        const linkErr = db.meetingLinkProblem(link);
+        if (linkErr) { setFM({ err: linkErr }); return; }
         setFM({ busy: true, err: '' });
         const work = editing
           ? db.updateSessions(editing.id, {
             date: FM.date, time: FM.time, minutes: minutes,
-            location: FM.location, notes: FM.notes, tutorId: FM.tutorId, tuteeIds: FM.tuteeIds
+            location: place, meetingLink: link, notes: FM.notes, tutorId: FM.tutorId, tuteeIds: FM.tuteeIds
           }, FM.scope)
           : db.createSessions({
             tutorId: FM.tutorId, tuteeIds: FM.tuteeIds, date: FM.date, time: FM.time,
-            minutes: minutes, location: FM.location, notes: FM.notes,
+            minutes: minutes, location: place, meetingLink: link, notes: FM.notes,
             count: FM.repeat ? count : 1, everyWeeks: FM.repeat ? every : 1
           });
         work.then(
@@ -5718,7 +6314,32 @@ class Component extends DCLogic {
         : '';
       v.nextSessionLoc = next && next.location ? next.location : '';
       v.hasNextSessionLoc = !!v.nextSessionLoc;
+      v.nextSessionJoin = next && next.meetingLink ? next.meetingLink : '';
+      v.hasNextSessionJoin = !!v.nextSessionJoin;
+      v.nextSessionJoinClick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); };
       v.nextSessionOpen = next ? () => openPop(next.id) : null;
+    }
+
+    // ---- tutor dashboard: sessions needing confirmation ----
+    v.hasNeedConfirm = false; v.needConfirm = [];
+    if (v.sStudents && me.role === 'tutor') {
+      const nc = this.state.needConfirm || {};
+      const setNc = (id, on) => this.setState({ needConfirm: Object.assign({}, this.state.needConfirm || {}, { [id]: on }) });
+      const list = db.collapseSessions(db.getSessions({ from: nowMs, to: nowMs + 48 * 3600000, tutorId: me.id }))
+        .filter((s) => s.status === 'scheduled' && this.confirmState(s).open)
+        .sort((a, b) => a.start - b.start);
+      const run = (s, work) => () => {
+        setNc(s.id, true);
+        work().then(() => setNc(s.id, false), (err) => { setNc(s.id, false); this.setState({ flash: (err && err.message) || 'That did not save.' }); });
+      };
+      v.needConfirm = list.map((s) => ({
+        when: whenText(s), who: labelOf(s), open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(s.id); },
+        escalated: this.confirmState(s).escalated, busy: !!nc[s.id],
+        confirm: run(s, () => db.confirmSession(s.id)),
+        reschedule: run(s, () => db.requestReschedule(s.id))
+      }));
+      v.hasNeedConfirm = list.length > 0;
+      v.needConfirmText = 'In the next 48 hours. Confirming tells your ' + (list.some((s) => s.members.length > 1) ? 'tutees' : 'tutee') + ' you\u2019ll be there; if a time no longer works, ask to reschedule and the coordinator will sort it out.';
     }
 
     // ---- tutor dashboard: this week ----

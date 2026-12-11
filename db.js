@@ -79,7 +79,12 @@
   }
 
   function newRem() {
-    return { loaded: false, error: '', prefs: new Map(), rows: new Map(), lastRun: null };
+    return {
+      loaded: false, error: '', prefs: new Map(), rows: new Map(), lastRun: null,
+      // 014. invites: "uid|recipient" -> row, admin only. rsvps: what RLS
+      // lets this person see. schedule: the tutor reminder settings.
+      invites: new Map(), rsvps: [], schedule: { confirmLeadHours: 24, escalateHours: 20, tutorHours: [24, 3] }
+    };
   }
 
   const uiRole = (r) => (r === 'tutee' ? 'student' : r);
@@ -111,7 +116,13 @@
       username: row.username || '',
       // Missing on a project that has not run 010 yet, which is the same as
       // every account being active.
-      active: row.active !== false
+      active: row.active !== false,
+      // 015. Missing means the column is not there yet, and every account
+      // then has a PIN an admin set.
+      pinSet: row.pin_set !== false,
+      setupSentAt: row.setup_sent_at ? Date.parse(row.setup_sent_at) : null,
+      setupExpires: row.setup_token_expires ? Date.parse(row.setup_token_expires) : null,
+      defaultMeetingLink: row.default_meeting_link || ''
     });
   }
 
@@ -242,7 +253,7 @@
   // it lives on the profile — so only the grade half of "STUDENT NAME & GRADE"
   // has a column.
   const text = (v) => (v == null ? '' : String(v));
-  const SESSION_STATUSES = ['scheduled', 'completed', 'cancelled', 'no_show'];
+  const SESSION_STATUSES = ['scheduled', 'completed', 'cancelled', 'no_show', 'needs_reschedule'];
   const SESSION_ORDER = ['starts_at', 'id'];
 
   function putStudentProfile(row) {
@@ -304,7 +315,16 @@
       recurrenceId: row.recurrence_id || '',
       repeatWeeks: Number(row.repeat_weeks) || 0,
       groupId: row.group_id || '',
-      createdBy: row.created_by || ''
+      createdBy: row.created_by || '',
+      // 014. The server owns all of these but meetingLink; a tutor's Confirm
+      // writes confirmed_at and the trigger stamps who and when.
+      meetingLink: text(row.meeting_link),
+      icsUid: row.ics_uid || '',
+      confirmedAt: row.confirmed_at ? Date.parse(row.confirmed_at) : null,
+      confirmedBy: row.confirmed_by || '',
+      confirmRequestedAt: row.confirm_requested_at ? Date.parse(row.confirm_requested_at) : null,
+      escalatedAt: row.escalated_at ? Date.parse(row.escalated_at) : null,
+      inviteSentAt: row.invite_sent_at ? Date.parse(row.invite_sent_at) : null
     });
   }
 
@@ -548,8 +568,53 @@
       await sb.auth.signOut();
       clear();
       notify();
+    },
+
+    // A setup link (#setup=…), or the first-login guard when token is empty:
+    // then the caller's own session is the authority. Resolves to { name,
+    // role, login, contact_email, phone, meeting_link, reset }.
+    describeSetup(token) {
+      return setupCall({ action: 'describe', token: token || undefined }, !token);
+    },
+
+    // fields: { pin, contactEmail?, phone?, meetingLink? }. On success the
+    // PIN is the password, so this signs in with it, as whoever the link was
+    // for, replacing anyone signed in in this tab.
+    async completeSetup(token, fields) {
+      const out = await setupCall({
+        action: 'complete', token: token || undefined, pin: fields.pin,
+        contact_email: fields.contactEmail, phone: fields.phone, meeting_link: fields.meetingLink
+      }, !token);
+      const { data } = await sb.auth.getSession();
+      const signedIn = data && data.session && data.session.user;
+      if (signedIn && signedIn.email !== out.email) await sb.auth.signOut();
+      const { error } = await sb.auth.signInWithPassword({ email: out.email, password: String(fields.pin) });
+      if (error) throw error;
+      // Already signed in as this person (the first-login guard): no auth
+      // event follows, so reread the profile that now says pin_set.
+      if (signedIn && signedIn.email === out.email) { await load(); notify(); }
+      return out;
+    },
+
+    // Always the same answer, whether or not the account exists.
+    forgotPin(identifier) {
+      return setupCall({ action: 'forgot', identifier: String(identifier || '').trim() }, false);
     }
   };
+
+  // complete-setup takes no session, except for the first-login guard, where
+  // the caller's own access token says who they are.
+  async function setupCall(body, withSession) {
+    const headers = { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY };
+    if (withSession) {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) headers.Authorization = 'Bearer ' + data.session.access_token;
+    }
+    const res = await fetch(cfg.SUPABASE_URL + '/functions/v1/complete-setup', { method: 'POST', headers: headers, body: JSON.stringify(body) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(out.error || ('That did not work (' + res.status + ').')); e.field = out.field || ''; e.status = res.status; throw e; }
+    return out;
+  }
 
   // Already holding this user's data? Then a repeat event (INITIAL_SESSION
   // arriving after boot, or a token refresh) needs no refetch.
@@ -1194,12 +1259,15 @@
     return out;
   }
 
+  // No PIN: the person chooses their own through the setup link. Resolves to
+  // { id, setup_link, emailed_to, warning }.
   async function createUser(u) {
     const kind = dbRole(u.role) === 'tutor' ? 'tutor' : 'tutee';
-    const body = { kind: kind, display_name: u.name, pin: u.pin };
+    const body = { kind: kind, display_name: u.name };
     if (kind === 'tutor') {
       body.username = u.username;
       if (u.contactEmail) body.contact_email = u.contactEmail;
+      if (u.meetingLink) body.default_meeting_link = u.meetingLink;
     } else {
       body.email = u.email;
       if (u.tutorId) body.tutor_id = u.tutorId;
@@ -1208,17 +1276,29 @@
     const out = await callFn('create-user', body, 'Could not create the account');
     await load();
     notify();
-    return out.id;
+    return out;
   }
 
-  // No cache reload afterwards: Supabase keeps only the hash, so there is
-  // nothing about the new PIN for the roster to display.
-  async function setPin(userId, pin) {
-    await callFn('create-user', { action: 'set_pin', user_id: userId, pin: pin }, 'Could not set the PIN');
+  // "Resend invite" and "Reset PIN": a fresh setup link, emailed. Resolves to
+  // { emailed_to }.
+  async function sendSetup(userId, reset) {
+    const out = await callFn('create-user', { action: 'send_setup', user_id: userId, reset: !!reset }, 'Could not send the link');
+    const u = S.users.get(userId);
+    if (u) { u.setupSentAt = Date.now(); notify(); }
+    return out;
   }
 
-  // patch: any of { name, email, username, pin, tutorId, tuteeIds,
-  // contactEmail }. Only the
+  // "Copy setup link": a fresh link, not emailed. The one in their inbox stops
+  // working.
+  async function setupLink(userId) {
+    const out = await callFn('create-user', { action: 'setup_link', user_id: userId }, 'Could not make a link');
+    const u = S.users.get(userId);
+    if (u && out.expires) { u.setupExpires = Date.parse(out.expires); notify(); }
+    return out.setup_link;
+  }
+
+  // patch: any of { name, email, username, tutorId, tuteeIds, contactEmail,
+  // meetingLink }. Only the
   // keys present are sent, and the function leaves the rest alone. A reload
   // follows because the change can move links, rename, and readdress at once.
   async function updateUser(userId, patch) {
@@ -1226,7 +1306,7 @@
     if (patch.name != null) body.display_name = patch.name;
     if (patch.email != null) body.email = patch.email;
     if (patch.username != null) body.username = patch.username;
-    if (patch.pin) body.pin = patch.pin;
+    if (patch.meetingLink !== undefined) body.default_meeting_link = patch.meetingLink || '';
     if (patch.tutorId !== undefined) body.tutor_id = patch.tutorId || '';
     if (patch.tuteeIds !== undefined) body.tutee_ids = patch.tuteeIds;
     if (patch.contactEmail !== undefined) body.contact_email = patch.contactEmail || '';
@@ -1283,6 +1363,20 @@
     notify();
     const { error } = await sb.from('profiles').update({ display_name: next }).eq('id', S.meId);
     if (error) { me.name = before; notify(); throw fail('updateMyName', error); }
+  }
+
+  // A tutor's own Zoom / Meet room, the one other column of self-service.
+  async function updateMyMeetingLink(link) {
+    const me = S.meId && S.users.get(S.meId);
+    if (!me) return;
+    const next = String(link == null ? '' : link).trim();
+    const problem = meetingLinkProblem(next);
+    if (problem) throw fail('updateMyMeetingLink', { message: problem });
+    const before = me.defaultMeetingLink;
+    me.defaultMeetingLink = next;
+    notify();
+    const { error } = await sb.from('profiles').update({ default_meeting_link: next || null }).eq('id', S.meId);
+    if (error) { me.defaultMeetingLink = before; notify(); throw fail('updateMyMeetingLink', error); }
   }
 
   async function linkStudent(studentId, tutorId) {
@@ -1552,8 +1646,21 @@
     status: s.status,
     recurrence_id: s.recurrenceId || null,
     repeat_weeks: s.repeatWeeks || null,
-    group_id: s.groupId || null
+    group_id: s.groupId || null,
+    meeting_link: orNull(s.meetingLink)
   });
+
+  // The same rule as SQL is_meeting_link() (014) and isLink() in the Edge
+  // Functions: plain https, nothing that leaves an href, no login in the host.
+  const MEETING_LINK_RE = /^https:\/\/[^\s"'<>\\]+$/;
+  function meetingLinkProblem(v) {
+    const raw = String(v == null ? '' : v).trim();
+    if (!raw) return '';
+    if (raw.length > 500) return 'The meeting link is too long.';
+    if (!MEETING_LINK_RE.test(raw)) return 'The meeting link must be a plain https:// link, like a Zoom or Google Meet room.';
+    if (raw.slice(8).split(/[/?#]/)[0].indexOf('@') >= 0) return 'The meeting link cannot have a login in it.';
+    return '';
+  }
 
   // The same test as the sessions_no_overlap constraint, run against the cache
   // first so the refusal can say which session is in the way. The constraint is
@@ -1590,6 +1697,7 @@
   // completed if anyone came, cancelled only when everyone was.
   function groupStatus(rows) {
     const has = (k) => rows.some((r) => r.status === k);
+    if (has('needs_reschedule')) return 'needs_reschedule';
     if (has('scheduled')) return 'scheduled';
     if (has('completed')) return 'completed';
     if (rows.every((r) => r.status === 'cancelled')) return 'cancelled';
@@ -1642,6 +1750,13 @@
     if (!spec.tutorId || !tuteeIds.length) throw fail('createSessions', { message: 'Pick a tutor and at least one tutee.' });
     if (tuteeIds.length > MAX_GROUP) throw fail('createSessions', { message: 'A group session holds up to ' + MAX_GROUP + ' tutees.' });
     if (isNaN(atLocal(spec.date, spec.time))) throw fail('createSessions', { message: 'Pick a date and a start time.' });
+    const linkErr = meetingLinkProblem(spec.meetingLink);
+    if (linkErr) throw fail('createSessions', { message: linkErr });
+    // What the insert trigger would do anyway, done here so the cache shows it
+    // before the reload: no link and no place means the tutor's own room.
+    const tutor = S.users.get(spec.tutorId);
+    const location = text(spec.location).trim();
+    const meetingLink = text(spec.meetingLink).trim() || (!location && tutor ? tutor.defaultMeetingLink || '' : '');
 
     const recurrenceId = count > 1 ? uuid() : '';
     const made = [];
@@ -1653,9 +1768,10 @@
       tuteeIds.forEach((tid) => made.push({
         id: uuid(), tutorId: spec.tutorId, tuteeId: tid,
         start: start, end: start + minutes * 60000,
-        location: text(spec.location).trim(), notes: text(spec.notes).trim(),
+        location: location, notes: text(spec.notes).trim(), meetingLink: meetingLink,
         status: 'scheduled', recurrenceId: recurrenceId, repeatWeeks: count > 1 ? every : 0,
-        groupId: groupId, createdBy: S.meId
+        groupId: groupId, createdBy: S.meId, icsUid: '', confirmedAt: null, confirmedBy: '',
+        confirmRequestedAt: null, escalatedAt: null, inviteSentAt: null
       }));
     }
 
@@ -1709,6 +1825,10 @@
       throw fail('updateSessions', { message: 'A session must last between 5 minutes and 12 hours.' });
     }
     const changed = (key) => patch[key] != null && text(patch[key]).trim() !== text(base[key]).trim();
+    if (changed('meetingLink')) {
+      const linkErr = meetingLinkProblem(patch.meetingLink);
+      if (linkErr) throw fail('updateSessions', { message: linkErr });
+    }
 
     const want = scope === 'self' ? null : patch.tuteeIds ? uniqIds(patch.tuteeIds) : patch.tuteeId ? [patch.tuteeId] : null;
     if (want && !want.length) throw fail('updateSessions', { message: 'A session needs at least one tutee.' });
@@ -1726,9 +1846,17 @@
         n.end = n.start + minutes * 60000;
       }
       if (changed('location')) n.location = text(patch.location).trim();
+      if (changed('meetingLink')) n.meetingLink = text(patch.meetingLink).trim();
       if (changed('notes')) n.notes = text(patch.notes).trim();
       if (patch.tutorId && patch.tutorId !== base.tutorId) n.tutorId = patch.tutorId;
       if (patch.status && SESSION_STATUSES.indexOf(patch.status) >= 0) n.status = patch.status;
+      // What the sessions_invite_fields trigger does: a moved session, or one
+      // with a new tutor, is a new appointment to confirm, and one that was
+      // waiting for a new time has it.
+      if (n.start !== t.start || n.end !== t.end || n.tutorId !== t.tutorId) {
+        n.confirmedAt = null; n.confirmedBy = ''; n.confirmRequestedAt = null; n.escalatedAt = null;
+        if (t.status === 'needs_reschedule' && n.status === 'needs_reschedule') n.status = 'scheduled';
+      }
       return n;
     });
 
@@ -1835,6 +1963,37 @@
     financeTouched();
     remindersTouched();
     return next;
+  }
+
+  // A tutor's (or an admin's) Confirm: every row of the occurrence still
+  // scheduled. Only confirmed_at goes up; the trigger stamps it now() and the
+  // caller, and the sessions webhook sends the tutees their "confirmed" note.
+  async function confirmSession(id) {
+    const s = S.sessions.get(id);
+    if (!s) return [];
+    const rows = groupOf(s).filter((r) => r.status === 'scheduled' && !r.confirmedAt);
+    if (!rows.length) return [];
+    const before = rows.map((r) => Object.assign({}, r));
+    const now = Date.now();
+    rows.forEach((r) => S.sessions.set(r.id, Object.assign({}, r, { confirmedAt: now, confirmedBy: S.meId })));
+    notify();
+    const { error } = await sb.from('sessions').update({ confirmed_at: new Date(now).toISOString() }).in('id', rows.map((r) => r.id));
+    if (error) {
+      before.forEach((b) => S.sessions.set(b.id, b));
+      notify();
+      throw fail('confirmSession', error);
+    }
+    remindersTouched();
+    return rows;
+  }
+
+  // "Need to reschedule": the occurrence waits for the coordinator, who hears
+  // about it from the sessions webhook. Its reminders are skipped until it has
+  // a new time.
+  function requestReschedule(id) {
+    const s = S.sessions.get(id);
+    if (!s) return Promise.resolve([]);
+    return setSessionStatus(groupOf(s).filter((r) => r.status === 'scheduled').map((r) => r.id), 'needs_reschedule');
   }
 
   // A drag in the week view: same length, new start, this occurrence only.
@@ -2325,7 +2484,26 @@
       status: row.status,
       error: text(row.error),
       attempts: Number(row.attempts) || 0,
-      updatedAt: msOrNull(row.updated_at)
+      updatedAt: msOrNull(row.updated_at),
+      kind: row.kind || 'reminder',
+      leadMin: Number(row.lead_min) || 0
+    });
+  }
+
+  function putInvite(row) {
+    S.rem.invites.set(row.ics_uid + '|' + row.recipient_id, {
+      uid: row.ics_uid, recipientId: row.recipient_id, sessionId: row.session_id || '',
+      sequence: Number(row.sequence) || 0, method: row.method || '', status: row.status,
+      error: text(row.error), sentAt: msOrNull(row.sent_at), sentTo: text(row.sent_to)
+    });
+  }
+
+  function putSchedule(rows) {
+    const sc = S.rem.schedule;
+    rows.forEach((r) => {
+      if (r.key === 'confirm_lead_hours' && Number(r.value) > 0) sc.confirmLeadHours = Number(r.value);
+      if (r.key === 'escalate_after_hours' && Number(r.value) > 0) sc.escalateHours = Number(r.value);
+      if (r.key === 'tutor_reminder_hours' && Array.isArray(r.value)) sc.tutorHours = r.value.map(Number).filter((x) => x > 0);
     });
   }
 
@@ -2343,23 +2521,42 @@
     const admin = me.role === 'admin';
     const since = new Date(Date.now() - 14 * DAY_MS).toISOString();
     try {
-      const [prefs, upcoming, recent, last] = await Promise.all([
+      const [prefs, upcoming, recent, last, schedule] = await Promise.all([
         admin ? quiet(sb.from('notification_prefs').select('*').order('profile_id').range(0, 4999))
           : quiet(sb.from('notification_prefs').select('*').eq('profile_id', S.meId)),
         quiet(sb.from('session_reminders').select('*').gte('session_starts_at', since).order('session_starts_at').order('id').range(0, 1999)),
         admin ? quiet(sb.from('session_reminders').select('*').order('updated_at', { ascending: false }).order('id').range(0, REMINDER_LIST_MAX - 1)) : NO_ROWS,
-        admin ? quiet(sb.from('reminder_settings').select('*').eq('key', 'last_run')) : NO_ROWS
+        admin ? quiet(sb.from('reminder_settings').select('*').eq('key', 'last_run')) : NO_ROWS,
+        quiet(sb.from('reminder_settings').select('*').in('key', ['confirm_lead_hours', 'escalate_after_hours', 'tutor_reminder_hours'])).catch(() => [])
       ]);
       S.rem.prefs.clear(); S.rem.rows.clear();
       prefs.forEach(putPrefs);
       upcoming.forEach(putReminder);
       recent.forEach(putReminder);
       S.rem.lastRun = last[0] && last[0].value ? last[0].value : null;
+      putSchedule(schedule);
       S.rem.error = '';
       S.rem.loaded = true;
     } catch (err) {
       S.rem.error = (err && err.message) || 'Reminders could not be loaded.';
       S.rem.loaded = false;
+    }
+    // On their own, and quietly: a project that has run 013 but not 014 still
+    // gets its reminders.
+    try {
+      const [invites, rsvps] = await Promise.all([
+        // Newest first and capped, not windowed by date: an invite sent a
+        // month ago for next week is still the one that counts.
+        admin ? quiet(sb.from('session_invites').select('*').order('updated_at', { ascending: false }).order('id').range(0, 4999)) : NO_ROWS,
+        quiet(sb.from('session_rsvps').select('*').order('responded_at', { ascending: false }).order('session_id').order('profile_id').range(0, 4999))
+      ]);
+      S.rem.invites.clear();
+      invites.forEach(putInvite);
+      S.rem.rsvps = rsvps.map((r) => ({ sessionId: r.session_id, profileId: r.profile_id, status: r.status, at: msOrNull(r.responded_at) }));
+      S.rem.invitesReady = true;
+    } catch (err) {
+      S.rem.invitesReady = false;
+      S.rem.invitesError = (err && err.message) || 'Invites could not be loaded.';
     }
   }
 
@@ -2446,6 +2643,70 @@
     if (!res.ok) throw new Error(out.error || ('That link did not work (' + res.status + ').'));
     if (confirm && S.loaded) load().then(notify);
     return out;
+  }
+
+  // Every invite for this session's occurrence, one per recipient: the rows'
+  // own UIDs (tutees, and a solo tutor) and the group's for its tutor.
+  function invitesForSession(id) {
+    const s = S.sessions.get(id);
+    if (!s) return [];
+    const rows = groupOf(s);
+    const uids = new Set(rows.map((r) => r.icsUid).filter(Boolean));
+    if (s.groupId) uids.add('grp-' + s.groupId + '@peerprepacademy.com');
+    return Array.from(S.rem.invites.values()).filter((i) => uids.has(i.uid));
+  }
+
+  // The latest reply per person across the occurrence.
+  function rsvpsForSession(id) {
+    const s = S.sessions.get(id);
+    if (!s) return [];
+    const ids = new Set(groupOf(s).map((r) => r.id));
+    const by = new Map();
+    S.rem.rsvps.filter((r) => ids.has(r.sessionId)).forEach((r) => {
+      const cur = by.get(r.profileId);
+      if (!cur || (r.at || 0) > (cur.at || 0)) by.set(r.profileId, r);
+    });
+    return Array.from(by.values());
+  }
+
+  async function resendInvite(sessionId) {
+    try {
+      return await callFn('send-session-invite', { action: 'resend', session_id: sessionId }, 'Could not resend the invite');
+    } finally {
+      await loadReminders();
+      notify();
+    }
+  }
+
+  // patch: any of { confirmLeadHours, escalateHours, tutorHours }. The
+  // reminder_settings trigger checks the ranges again.
+  async function saveSchedule(patch) {
+    const sc = S.rem.schedule, before = Object.assign({}, sc, { tutorHours: sc.tutorHours.slice() });
+    const writes = [];
+    const hours = (v) => Number(v) >= 1 && Number(v) <= 168;
+    if (patch.confirmLeadHours !== undefined) {
+      if (!hours(patch.confirmLeadHours)) throw fail('saveSchedule', { message: 'The confirmation lead is 1 to 168 hours.' });
+      sc.confirmLeadHours = Number(patch.confirmLeadHours);
+      writes.push(['confirm_lead_hours', sc.confirmLeadHours]);
+    }
+    if (patch.escalateHours !== undefined) {
+      if (!hours(patch.escalateHours)) throw fail('saveSchedule', { message: 'Escalation is 1 to 168 hours after the request.' });
+      sc.escalateHours = Number(patch.escalateHours);
+      writes.push(['escalate_after_hours', sc.escalateHours]);
+    }
+    if (patch.tutorHours !== undefined) {
+      const list = Array.from(new Set(patch.tutorHours.map(Number))).sort((a, b) => b - a);
+      if (!list.length || list.length > 4 || list.some((x) => !(x >= 0.25 && x <= 168))) {
+        throw fail('saveSchedule', { message: 'Tutor reminders: one to four lead times, each 0.25 to 168 hours.' });
+      }
+      sc.tutorHours = list;
+      writes.push(['tutor_reminder_hours', list]);
+    }
+    notify();
+    for (const [key, value] of writes) {
+      const { error } = await sb.from('reminder_settings').update({ value: value, updated_at: new Date().toISOString() }).eq('key', key);
+      if (error) { S.rem.schedule = before; notify(); throw fail('saveSchedule', error); }
+    }
   }
 
   // Every reminder for this session's occurrence: a group's tutor reminder
@@ -2556,7 +2817,10 @@
       return (link && S.users.get(link.tutor_id)) || null;
     },
     createUser: createUser,
-    setPin: setPin,
+    sendSetup: sendSetup,
+    setupLink: setupLink,
+    updateMyMeetingLink: updateMyMeetingLink,
+    meetingLinkProblem: meetingLinkProblem,
     linkStudent: linkStudent,
     updateUser: updateUser,
     setUserActive: setUserActive,
@@ -2609,6 +2873,8 @@
     createSessions: createSessions,
     updateSessions: updateSessions,
     setSessionStatus: setSessionStatus,
+    confirmSession: confirmSession,
+    requestReschedule: requestReschedule,
     moveSession: moveSession,
     deleteSession: deleteSession,
     sessionsNeedingStatus: needsStatus,
@@ -2662,6 +2928,12 @@
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
         .slice(0, REMINDER_LIST_MAX),
       forSession: remindersForSession,
+      invitesReady: () => !!S.rem.invitesReady,
+      invitesForSession: invitesForSession,
+      rsvpsForSession: rsvpsForSession,
+      resendInvite: resendInvite,
+      schedule: () => S.rem.schedule,
+      saveSchedule: saveSchedule,
       lastRun: () => S.rem.lastRun,
       resend: resendReminder,
       runNow: runRemindersNow,

@@ -9,6 +9,10 @@
 //             group still scheduled), once it has started
 //   verify    "Confirm this address": the pending contact email becomes the
 //             one reminders use
+//   confirm   a tutor confirming a session (every row of a group)
+//   reschedule  a tutor who cannot make it: the occurrence becomes
+//             'needs_reschedule' and the coordinator is told (by the
+//             sessions webhook → send-session-invite)
 //
 // No sign-in: the token is the authority, and it is narrow and short-lived.
 //
@@ -64,6 +68,50 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const { error } = await admin.from('sessions').update({ status: 'completed' }).in('id', open.map((m) => m.id)).eq('status', 'scheduled');
     if (error) return json({ error: 'Could not mark it completed: ' + error.message }, 500);
     return json({ kind: 'complete', what, state: 'done', message: open.length > 1 ? 'Marked completed for all ' + open.length + ' tutees.' : 'Marked completed.' });
+  }
+
+  if (p.a === 'confirm' || p.a === 'reschedule') {
+    const { data: s } = await admin.from('sessions').select('id, tutor_id, tutee_id, starts_at, status, group_id, confirmed_at, confirmation_token').eq('id', p.s).maybeSingle();
+    if (!s || s.tutor_id !== p.r) return json({ error: 'That session is no longer on the calendar.' }, 404);
+    const { data: tutor } = await admin.from('profiles').select('active').eq('id', p.r).maybeSingle();
+    if (!tutor || tutor.active === false) return json({ error: 'This account is deactivated.' }, 403);
+    if (s.confirmation_token !== p.n) {
+      return json({ error: 'This link is out of date: the session has changed since it was sent. Use the newest email, or the portal.' }, 409);
+    }
+    const { data: rows } = s.group_id
+      ? await admin.from('sessions').select('id, tutee_id, status, confirmed_at').eq('group_id', s.group_id)
+      : { data: [{ id: s.id, tutee_id: s.tutee_id, status: s.status, confirmed_at: s.confirmed_at }] };
+    const members = (rows ?? []) as { id: string; tutee_id: string; status: string; confirmed_at: string | null }[];
+    const { data: names } = await admin.from('profiles').select('id, display_name, username').in('id', members.map((m) => m.tutee_id));
+    const nameOf = (id: string) => { const n = (names ?? []).find((x) => x.id === id); return (n && (n.display_name || n.username)) || 'a tutee'; };
+    const what = (members.length > 1 ? 'Group session with ' + members.map((m) => nameOf(m.tutee_id)).join(', ') : 'Session with ' + nameOf(s.tutee_id)) +
+      ', ' + fmtDay(s.starts_at) + ' at ' + fmtTime(s.starts_at);
+    const open = members.filter((m) => m.status === 'scheduled');
+    const confirmed = members.some((m) => m.confirmed_at);
+    const kind = p.a;
+
+    if (kind === 'confirm') {
+      if (confirmed) return json({ kind, what, state: 'done', message: 'Already confirmed — thank you.' });
+      if (!open.length) return json({ error: 'This session is no longer scheduled, so there is nothing to confirm.' }, 409);
+      if (!confirm) return json({ kind, what, state: 'ready', label: 'Confirm session' });
+      const { error } = await admin.from('sessions').update({ confirmed_at: new Date().toISOString(), confirmed_by: p.r })
+        .in('id', open.map((m) => m.id)).eq('status', 'scheduled').is('confirmed_at', null);
+      if (error) return json({ error: 'Could not confirm it: ' + error.message }, 500);
+      return json({ kind, what, state: 'done', message: 'Confirmed. Your ' + (open.length > 1 ? 'tutees get' : 'tutee gets') + ' a note that you will be there.' });
+    }
+
+    if (members.some((m) => m.status === 'needs_reschedule')) {
+      return json({ kind, what, state: 'done', message: 'Already marked — the coordinator has been told and will be in touch.' });
+    }
+    if (!open.length) return json({ error: 'This session is no longer scheduled.' }, 409);
+    if (!confirm) {
+      return json({ kind, what, state: 'ready', label: 'I need to reschedule',
+        message: confirmed ? 'You confirmed this session earlier. Rescheduling withdraws that and tells the coordinator.' : undefined });
+    }
+    const { error } = await admin.from('sessions').update({ status: 'needs_reschedule', confirmed_at: null, confirmed_by: null })
+      .in('id', open.map((m) => m.id)).eq('status', 'scheduled');
+    if (error) return json({ error: 'Could not mark it: ' + error.message }, 500);
+    return json({ kind, what, state: 'done', message: 'Marked as needing a new time. The coordinator has been told and will be in touch.' });
   }
 
   if (p.a === 'verify') {

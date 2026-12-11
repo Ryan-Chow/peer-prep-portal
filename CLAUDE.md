@@ -43,13 +43,17 @@ not there yet.
 - `supabaseClient.js` — the single Supabase client. Guard against double
   evaluation: dc-runtime re-injects `<helmet>` scripts into `<head>`.
 - `supabase/functions/` — Edge Functions, each holding the service-role key
-  the browser must never see: `create-user` (create, PIN reset),
-  `update-user` (edit, deactivate, reactivate), `delete-user`, `cache-image`.
-  The three newer ones share the admin check in `_shared/admin.ts`. Every one
-  refuses a non-admin, a deactivated admin, the caller's own account, and any
-  admin account. Deploy each with `supabase functions deploy <name>`.
-  The reminder functions (`send-reminders`, `session-action`,
-  `notification-prefs`) are not admin-only; see Reminders.
+  the browser must never see. The admin ones are `create-user` (create, setup
+  links), `update-user` (edit, deactivate, reactivate), `delete-user` and
+  `cache-image`. All four share the admin check in `_shared/admin.ts`. Every
+  one refuses a non-admin, a deactivated admin, the caller's own account, and
+  any admin account. Deploy each with `supabase functions deploy <name>`.
+  These are not admin-only:
+  - `send-reminders`, `session-action`, `notification-prefs` (see Reminders)
+  - `send-session-invite`, `inbound-rsvp` (see Invites)
+  - `complete-setup` (see Account setup)
+
+  SETUP.md has the deploy flags and secrets.
 
 ## Sidebar
 
@@ -266,6 +270,92 @@ would be one more recipient in `reminders_sync()` and `deliverOne()`.
   → SMS rows skipped, never a crash), `CRON_SECRET` (fallback only),
   `PORTAL_URL`, `REMINDER_TIMEZONE` (default America/Los_Angeles),
   `REMINDER_FROM`.
+
+## Invites, confirmations, RSVPs
+
+Migration 014. Recipients are the tutor and the tutee only.
+
+- **Meeting link:** `sessions.meeting_link`, plus the tutor's
+  `profiles.default_meeting_link`. The `sessions_invite_fields` trigger
+  copies the default onto a session saved with neither a link nor a location.
+  The form requires a link unless "In person" is ticked, which takes a place
+  instead. `is_meeting_link()` in SQL and `isLink()` / `meetingLinkProblem()`
+  are the same rule.
+- **Calendar invites:** `send-session-invite` is called by statement-level
+  webhook triggers on `sessions` (pg_net, one request per write). It
+  reconciles what each person should have against `session_invites`, which
+  is unique on (uid, recipient) and stores a content hash, so a repeat call
+  sends nothing.
+  - UIDs: a tutee's copy, and a solo session's tutor copy, use the row's
+    `ics_uid`. A group's tutor gets one `grp-<group_id>@peerprepacademy.com`
+    event.
+  - Each copy lists only its recipient as attendee.
+  - A change raises SEQUENCE. Cancelled, or no longer wanted, sends
+    METHOD:CANCEL.
+  - The `.ics` is an attachment, because Resend cannot add a custom MIME part.
+  - `send-reminders` sweeps up failed invites, and sessions that never got one
+    (only those created after `invites_since`).
+  - The portal's own `.ics` download uses the same UIDs.
+- **Confirmation:**
+  - `confirm_lead_hours` (24) before a session, a `confirm` row in
+    `session_reminders` emails the tutor signed Confirm and Need-to-reschedule
+    links. They open the `#action=` card, with HMAC plus a
+    `confirmation_token` nonce.
+  - `tutor_reminder_hours` (`[24, 3]`) lists the tutor's plain reminders; an
+    hour equal to the confirm lead is the request itself.
+  - A client can only set `confirmed_at` (the trigger stamps `now()` and the
+    caller). Every other confirmation column is server-owned.
+  - Moving a session, or changing its tutor, clears the confirmation and its
+    RSVPs.
+  - `needs_reschedule` is a session status. It skips reminders and alerts the
+    admins.
+  - If a session is still unconfirmed `escalate_after_hours` after the request
+    (or 2 hours before the start), the admins are emailed once
+    (`escalated_at`) and the grid shows a red "Unconfirmed".
+  - Confirming sends the tutee a "Confirmed: …" email
+    (`confirmed_notified_at` claims it).
+- **RSVPs:** ORGANIZER and Reply-To are `INVITE_ORGANIZER`, received by Resend
+  Inbound. `inbound-rsvp` checks the Svix signature, fetches the raw message,
+  matches the UID and the invited address, and upserts `session_rsvps`.
+  - A tutor's ACCEPTED confirms.
+  - A DECLINED alerts the admins.
+  - A plain-text reply is forwarded to the admins.
+- **UI:**
+  - Admin: Calendar → Reliability tab (invite / confirmed / link / RSVPs,
+    Resend invite, the schedule form).
+  - Tutor: "Sessions needing confirmation" on My Students.
+  - Popover: Confirm and Join.
+  - Tutee: a Join button on the next-session banner.
+
+## Account setup
+
+Migration 015. An admin never sets or sees a PIN.
+
+- **Columns:** `profiles.pin_set`, `setup_token` (the SHA-256 of the token
+  only, because tutors and tutees can read each other's profiles),
+  `setup_token_expires` and `setup_sent_at`.
+- **Creating an account:** `create-user` creates it with a random password and
+  `pin_set = false`, mints a `#setup=<token>` link, and emails it to:
+  - a tutee's sign-in email, or
+  - a tutor's verified contact email.
+
+  A tutor's contact email is optional at creation. Without one, the admin
+  uses **Copy setup link**. Each new link retires the last one. Welcome links
+  last 7 days and reset links 24 hours.
+- **`complete-setup`** (no JWT; the token is the authority) runs the setup
+  screen:
+  - `describe` and `complete` take a PIN entered twice. `pinProblem()` and
+    `Component.pinProblem` are the same rule.
+  - A tutor also gives a required contact email (verified by a one-tap link
+    when new), an optional phone, and an optional meeting link.
+  - Then the browser signs in with the PIN.
+- **`forgot`** gives the same answer whether or not the account exists, and
+  sends at most one link per account a minute. The admin's "Reset PIN" sends
+  the same reset link.
+- **First-login guard:** someone signed in with `pin_set = false` (not an
+  admin) sees only the setup screen. `complete-setup` then trusts their bearer
+  token instead of a link.
+- `update-user` refuses a `pin`.
 
 ## Conventions
 

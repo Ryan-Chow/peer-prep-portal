@@ -3,7 +3,9 @@
 // Called three ways:
 //   * by the scheduler every five minutes (pg_cron with the secret key as the
 //     bearer, or the GitHub Actions fallback with x-cron-secret): queue the
-//     next 48 hours, send whatever is due, record the run;
+//     next 48 hours, send whatever is due, escalate unconfirmed sessions to
+//     the coordinator, retry calendar invites that failed or never went, and
+//     record the run;
 //   * by an admin: { action: 'run' } does the same now, { action: 'resend',
 //     reminder_id } sends one row again;
 //   * by anyone signed in: { action: 'test' } sends the caller a sample on
@@ -14,28 +16,29 @@
 //          this function checks every caller itself)
 // Secrets: RESEND_API_KEY, REMINDER_SIGNING_SECRET, CRON_SECRET (fallback
 //          only), TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM
-//          (optional), PORTAL_URL, REMINDER_TIMEZONE, ALLOWED_ORIGIN
+//          (optional), PORTAL_URL, REMINDER_TIMEZONE, ALLOWED_ORIGIN,
+//          INVITE_ORGANIZER, ADMIN_ALERT_EMAIL (optional)
 
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/admin.ts';
 import {
-  actionLink, isE164, isSyntheticEmail, PORTAL_URL, renderReminder, sameSecret, secretKeys, sendEmail,
-  serviceClient, signToken, smsProvider,
+  actionLink, emailAdmins, esc, fmtDay, fmtShort, fmtTime, isE164, isLink, isSyntheticEmail, PORTAL_URL, relDay,
+  renderReminder, sameSecret, secretKeys, sendEmail, serviceClient, signToken, smsProvider,
 } from '../_shared/reminders.ts';
+import { ensureNonce, ORGANIZER, profileNames, reconcile, SESSION_COLS, SessionRow, uidsFor } from '../_shared/invites.ts';
 
 interface Reminder {
   id: string;
   session_id: string;
   recipient_id: string;
   channel: 'email' | 'sms' | 'push';
+  kind: 'reminder' | 'tutor_reminder' | 'confirm';
+  lead_min: number;
   scheduled_for: string;
   session_starts_at: string;
   attempts: number;
 }
-interface Session {
-  id: string; tutor_id: string; tutee_id: string; starts_at: string; ends_at: string;
-  location: string | null; status: string; group_id: string | null;
-}
+type Session = SessionRow;
 interface Person { id: string; display_name: string | null; username: string | null; role: string; active: boolean }
 interface Prefs {
   profile_id: string; contact_email: string | null; contact_email_verified_at: string | null; phone: string | null;
@@ -49,7 +52,15 @@ const SIX_HOURS = 6 * 3600;
 
 // ---- one row ---------------------------------------------------------------
 
-async function deliverOne(r: Reminder, s: Session | undefined, members: Session[], people: Map<string, Person>, prefsOf: Map<string, Prefs>, now: Date): Promise<Outcome> {
+// The lead the subject states: the scheduled one, unless the session was
+// booked inside it, when it is the time actually left (to 5 minutes).
+function leadFor(r: Reminder, s: Session, now: Date): number {
+  const nominal = Math.round((Date.parse(r.session_starts_at) - Date.parse(r.scheduled_for)) / 60000);
+  const left = (Date.parse(s.starts_at) - now.getTime()) / 60000;
+  return left < nominal - 10 ? Math.max(5, Math.round(left / 5) * 5) : nominal;
+}
+
+async function deliverOne(admin: SupabaseClient, r: Reminder, s: Session | undefined, members: Session[], people: Map<string, Person>, prefsOf: Map<string, Prefs>, now: Date): Promise<Outcome> {
   const skip = (error: string): Outcome => ({ status: 'skipped', error });
   if (!s) return skip('Session deleted');
   if (s.status !== 'scheduled') return skip(s.status === 'cancelled' ? 'Session cancelled' : 'Session no longer scheduled');
@@ -62,14 +73,47 @@ async function deliverOne(r: Reminder, s: Session | undefined, members: Session[
   const forTutor = r.recipient_id === s.tutor_id;
 
   const coming = members.filter((m) => m.status === 'scheduled');
+  const confirmed = members.some((m) => !!m.confirmed_at);
+  if (r.kind === 'confirm') {
+    if (r.channel !== 'email') return skip('Confirmation requests go by email');
+    if (confirmed) return skip('Already confirmed');
+  }
+  const join = s.meeting_link && isLink(s.meeting_link) ? s.meeting_link : '';
   const facts = {
     forTutor,
     recipientName: nameOf(who),
     tutorName: nameOf(people.get(s.tutor_id)),
     tuteeNames: forTutor ? (coming.length ? coming : [s]).map((m) => nameOf(people.get(m.tutee_id))) : [nameOf(who)],
-    startsAt: s.starts_at, endsAt: s.ends_at, location: s.location ?? '',
-    leadMin: Math.round((Date.parse(r.session_starts_at) - Date.parse(r.scheduled_for)) / 60000),
+    startsAt: s.starts_at, endsAt: s.ends_at, location: join || (s.location ?? ''),
+    joinLink: join || undefined,
+    leadMin: leadFor(r, s, now),
   } as Parameters<typeof renderReminder>[0];
+
+  // A session booked late has its 24-hour request and its 3-hour reminder due
+  // at once. The request carries the join link and the buttons, so the plain
+  // reminder would only say the same thing twice.
+  if (r.kind === 'tutor_reminder' && r.channel === 'email' && !confirmed) {
+    const { data: req } = await admin.from('session_reminders').select('status, sent_at, scheduled_for')
+      .eq('session_id', r.session_id).eq('recipient_id', r.recipient_id).eq('kind', 'confirm').eq('channel', 'email').maybeSingle();
+    const due = req && Date.parse(req.scheduled_for) <= now.getTime();
+    const recent = req && req.status === 'sent' && req.sent_at && now.getTime() - Date.parse(req.sent_at) < 30 * 60000;
+    if (due && (req.status === 'pending' || recent)) return skip('Covered by the confirmation request sent at the same time');
+  }
+
+  // The confirmation request, and the tutor's later reminder while they still
+  // have not confirmed, carry Confirm / Need to reschedule. The links expire
+  // when the session starts and stop working once it moves.
+  if (forTutor && !confirmed && s.status === 'scheduled' && r.channel === 'email') {
+    const nonce = await ensureNonce(admin, coming.length ? coming : [s]);
+    const e = Math.floor(Date.parse(s.starts_at) / 1000);
+    const [c, rs] = nonce ? await Promise.all([
+      signToken({ a: 'confirm', s: s.id, r: r.recipient_id, n: nonce, e }),
+      signToken({ a: 'reschedule', s: s.id, r: r.recipient_id, n: nonce, e }),
+    ]) : [null, null];
+    if (c) facts.confirmLink = actionLink(c);
+    if (rs) facts.rescheduleLink = actionLink(rs);
+    if (r.kind === 'confirm' && !c) return { status: 'failed', error: 'Signed links are not configured: REMINDER_SIGNING_SECRET is not set.' };
+  }
 
   if (r.channel === 'email') {
     if (!prefs.reminder_email) return skip('Email reminders turned off');
@@ -77,6 +121,15 @@ async function deliverOne(r: Reminder, s: Session | undefined, members: Session[
     if (!to) return skip('No contact email');
     if (!p?.contact_email_verified_at) return skip('Contact email not verified');
     if (isSyntheticEmail(to)) return skip('No contact email');
+    if (r.kind === 'confirm') {
+      const m = renderConfirmRequest(facts);
+      const res = await sendEmail(to, m.subject, m.html, m.text, { replyTo: ORGANIZER });
+      if (res.skipped) return skip(res.error ?? 'Not sent');
+      if (!res.ok) return { status: 'failed', error: res.error ?? 'Send failed' };
+      await admin.from('sessions').update({ confirm_requested_at: new Date().toISOString() })
+        .in('id', members.map((x) => x.id)).is('confirm_requested_at', null);
+      return { status: 'sent', error: null, provider_id: res.id ?? null };
+    }
     if (forTutor) {
       facts.logLink = PORTAL_URL + '/#log=' + s.id;
       const token = await signToken({ a: 'complete', s: s.id, r: r.recipient_id, e: Math.floor(now.getTime() / 1000) + SIX_HOURS });
@@ -108,14 +161,14 @@ async function deliver(admin: SupabaseClient, list: Reminder[], now: Date) {
   if (!list.length) return { tally, outcomes: new Map<string, Outcome>() };
 
   const sessionIds = [...new Set(list.map((r) => r.session_id))];
-  const { data: sRows, error: sErr } = await admin.from('sessions').select('id, tutor_id, tutee_id, starts_at, ends_at, location, status, group_id').in('id', sessionIds);
+  const { data: sRows, error: sErr } = await admin.from('sessions').select(SESSION_COLS).in('id', sessionIds);
   if (sErr) throw new Error('reading sessions: ' + sErr.message);
   const sessions = new Map((sRows ?? []).map((s: Session) => [s.id, s]));
 
   const groupIds = [...new Set([...sessions.values()].map((s) => s.group_id).filter(Boolean))] as string[];
   const groups = new Map<string, Session[]>();
   if (groupIds.length) {
-    const { data, error } = await admin.from('sessions').select('id, tutor_id, tutee_id, starts_at, ends_at, location, status, group_id').in('group_id', groupIds);
+    const { data, error } = await admin.from('sessions').select(SESSION_COLS).in('group_id', groupIds);
     if (error) throw new Error('reading groups: ' + error.message);
     for (const g of (data ?? []) as Session[]) groups.set(g.group_id!, [...(groups.get(g.group_id!) ?? []), g]);
   }
@@ -137,7 +190,7 @@ async function deliver(admin: SupabaseClient, list: Reminder[], now: Date) {
     const s = sessions.get(r.session_id);
     let out: Outcome;
     try {
-      out = await deliverOne(r, s, s?.group_id ? groups.get(s.group_id) ?? [s] : s ? [s] : [], people, prefsOf, now);
+      out = await deliverOne(admin, r, s, s?.group_id ? groups.get(s.group_id) ?? [s] : s ? [s] : [], people, prefsOf, now);
     } catch (e) {
       out = { status: 'failed', error: e instanceof Error ? e.message : String(e) };
     }
@@ -151,6 +204,88 @@ async function deliver(admin: SupabaseClient, list: Reminder[], now: Date) {
   return { tally, outcomes };
 }
 
+// ---- the confirmation request -------------------------------------------
+
+function renderConfirmRequest(f: Parameters<typeof renderReminder>[0]) {
+  const who = f.tuteeNames.length > 1 ? 'your group session (' + f.tuteeNames.join(', ') + ')' : 'your session with ' + (f.tuteeNames[0] ?? 'your tutee');
+  const day = relDay(f.startsAt);
+  const subject = 'Please confirm your session ' + day + ': ' +
+    (f.tuteeNames.length > 1 ? 'group' : f.tuteeNames[0] ?? 'tutee') + ' at ' + fmtTime(f.startsAt);
+  const btn = (href: string, label: string, primary: boolean) =>
+    '<a href="' + esc(href) + '" style="display:inline-block;margin:4px 8px 4px 0;padding:12px 18px;text-decoration:none;border-radius:4px;font-weight:bold;' +
+    (primary ? 'background:#1b4a80;color:#fff' : 'border:1px solid #8c1d18;color:#8c1d18') + '">' + esc(label) + '</a>';
+  const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1a1a1a;max-width:520px">' +
+    '<p>Hi ' + esc(f.recipientName) + ',</p>' +
+    '<p>Please confirm ' + esc(who) + ' ' + esc(day) + ', ' + esc(fmtDay(f.startsAt)) + ' at ' + esc(fmtTime(f.startsAt)) + '.</p>' +
+    (f.joinLink ? '<p>Join link: <a href="' + esc(f.joinLink) + '">' + esc(f.joinLink) + '</a></p>' : f.location ? '<p>Where: ' + esc(f.location) + '</p>' : '') +
+    '<p>' + (f.confirmLink ? btn(f.confirmLink, 'Confirm', true) : '') + (f.rescheduleLink ? btn(f.rescheduleLink, 'Need to reschedule', false) : '') + '</p>' +
+    '<p style="font-size:12px;color:#666">Each button opens the portal and asks once more before it changes anything. They work until the session starts.</p>' +
+    '<p style="font-size:12px;color:#666">' + esc(PORTAL_URL) + '</p></div>';
+  const text = ['Hi ' + f.recipientName + ',', '', 'Please confirm ' + who + ' ' + day + ', ' + fmtDay(f.startsAt) + ' at ' + fmtTime(f.startsAt) + '.', '']
+    .concat(f.joinLink ? ['Join link: ' + f.joinLink, ''] : [])
+    .concat(f.confirmLink ? ['Confirm: ' + f.confirmLink] : [])
+    .concat(f.rescheduleLink ? ['Need to reschedule: ' + f.rescheduleLink] : [])
+    .join('\n');
+  return { subject, html, text };
+}
+
+// ---- escalation ------------------------------------------------------------
+
+async function setting(admin: SupabaseClient, key: string, fallback: number): Promise<number> {
+  const { data } = await admin.from('reminder_settings').select('value').eq('key', key).maybeSingle();
+  const n = Number(data?.value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+// Still unconfirmed escalate_after_hours after the request went out, or two
+// hours before the start for a session booked too late for that: the
+// coordinator gets one email per occurrence, and the event gets its
+// "Unconfirmed" badge (escalated_at).
+async function escalate(admin: SupabaseClient, now: Date): Promise<number> {
+  const hours = await setting(admin, 'escalate_after_hours', 20);
+  const cutoff = new Date(now.getTime() - hours * 3600000).toISOString();
+  const soon = new Date(now.getTime() + 2 * 3600000).toISOString();
+  const { data, error } = await admin.from('sessions').select(SESSION_COLS)
+    .eq('status', 'scheduled').is('confirmed_at', null).is('escalated_at', null)
+    .not('confirm_requested_at', 'is', null)
+    .gt('starts_at', now.toISOString())
+    .or('confirm_requested_at.lte.' + cutoff + ',starts_at.lte.' + soon)
+    .limit(200);
+  if (error) throw new Error('escalation: ' + error.message);
+  const occ = new Map<string, Session[]>();
+  for (const r of (data ?? []) as Session[]) occ.set(r.group_id ?? r.id, [...(occ.get(r.group_id ?? r.id) ?? []), r]);
+  let n = 0;
+  for (const rows of occ.values()) {
+    const { data: claimed } = await admin.from('sessions').update({ escalated_at: now.toISOString() })
+      .in('id', rows.map((r) => r.id)).is('escalated_at', null).is('confirmed_at', null).select('id');
+    if (!claimed?.length) continue;
+    const s = rows[0];
+    const names = await profileNames(admin, [s.tutor_id, ...rows.map((r) => r.tutee_id)]);
+    await emailAdmins(admin, 'Unconfirmed: ' + names.get(s.tutor_id) + ' — ' + fmtShort(s.starts_at), [
+      names.get(s.tutor_id) + ' has not confirmed their session with ' + rows.map((r) => names.get(r.tutee_id)).join(', ') +
+        ' ' + relDay(s.starts_at, now) + ' at ' + fmtTime(s.starts_at) + '.',
+      'The confirmation request went out and nobody has answered. It shows as Unconfirmed on the calendar until they confirm.',
+    ], [[PORTAL_URL + '/#log=' + s.id, 'Open it in the portal']]);
+    n++;
+  }
+  return n;
+}
+
+// ---- calendar invites the webhook did not deliver ---------------------------
+
+async function inviteSweep(admin: SupabaseClient) {
+  const [{ data: failed }, { data: missing, error: missErr }] = await Promise.all([
+    admin.from('session_invites').select('ics_uid').eq('status', 'failed').lt('attempts', 3).limit(50),
+    admin.rpc('sessions_missing_invites', { p_limit: 25 }),
+  ]);
+  if (missErr) throw new Error('sessions_missing_invites: ' + missErr.message);
+  const uids = new Set<string>((failed ?? []).map((r: { ics_uid: string }) => r.ics_uid));
+  const ids = ((missing ?? []) as (string | { sessions_missing_invites: string })[]).map((x) => typeof x === 'string' ? x : x.sessions_missing_invites);
+  if (ids.length) for (const u of (await uidsFor(admin, ids.map((id) => ({ id })))).uids) uids.add(u);
+  if (!uids.size) return { sent: 0, failed: 0, skipped: 0, unchanged: 0 };
+  return reconcile(admin, uids);
+}
+
 // ---- the scheduled run ----------------------------------------------------
 
 async function run(admin: SupabaseClient, source: string) {
@@ -162,7 +297,16 @@ async function run(admin: SupabaseClient, source: string) {
   if (claim.error) throw new Error('reminders_claim: ' + claim.error.message);
   const claimed = (claim.data ?? []) as Reminder[];
   const { tally } = await deliver(admin, claimed, now);
-  const summary = { at: started, finished_at: new Date().toISOString(), source, queued: Number(sync.data) || 0, claimed: claimed.length, ...tally };
+  // Each step on its own: a failure in one is reported, not a reason to skip
+  // the rest of the run.
+  let escalated = 0, invites: Awaited<ReturnType<typeof inviteSweep>> | null = null;
+  const problems: string[] = [];
+  try { escalated = await escalate(admin, now); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
+  try { invites = await inviteSweep(admin); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
+  const summary = {
+    at: started, finished_at: new Date().toISOString(), source, queued: Number(sync.data) || 0, claimed: claimed.length, ...tally,
+    escalated, invites, problems: problems.length ? problems : undefined,
+  };
   const { error } = await admin.from('reminder_settings').upsert({ key: 'last_run', value: summary, updated_at: summary.finished_at });
   if (error) console.error('[send-reminders] could not record the run', error.message);
   return summary;

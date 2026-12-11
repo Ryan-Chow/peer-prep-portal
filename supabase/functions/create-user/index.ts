@@ -1,154 +1,100 @@
-// create-user — admin-only account creation, and PIN resets.
+// create-user — admin-only account creation, and setup links.
 //
-// Creating an auth user needs the service_role key, which can never ship to a
-// static site. The browser calls this with the admin's own access token; we
-// verify that token, confirm the caller really is an admin, and only then use
-// the privileged client.
+// An admin never sets a PIN. A new account gets a random password nobody
+// knows and pin_set = false, and the person chooses their own PIN through a
+// setup link (#setup=<token>, handled by complete-setup).
+//
+//   { kind, display_name, username | email, contact_email?, tutor_id?,
+//     default_meeting_link? }        create; the link is emailed when there
+//                                    is an address for it, and returned
+//                                    either way so it can be copied
+//   { action: 'send_setup', user_id, reset? }
+//                                    email a fresh link ("Resend invite", or
+//                                    "Reset PIN" with reset: true)
+//   { action: 'setup_link', user_id } a fresh link, not emailed ("Copy setup
+//                                    link"); the one in their inbox stops
+//                                    working
 //
 // Deploy:  supabase functions deploy create-user
-// Secrets: TUTOR_EMAIL_DOMAIN, ALLOWED_ORIGIN  (SUPABASE_* are injected)
+// Secrets: TUTOR_EMAIL_DOMAIN, ALLOWED_ORIGIN, RESEND_API_KEY, PORTAL_URL,
+//          REMINDER_FROM  (SUPABASE_* are injected)
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { isUuid, json, loadTarget, requireAdmin, TUTOR_EMAIL_DOMAIN } from '../_shared/admin.ts';
+import { isLink } from '../_shared/reminders.ts';
+import { emailSetupLink, mintSetupLink, randomPassword, RESET_TTL_MS, SetupProfile, setupAddress, WELCOME_TTL_MS } from '../_shared/setup.ts';
 
-const TUTOR_EMAIL_DOMAIN = Deno.env.get('TUTOR_EMAIL_DOMAIN') ?? 'tutors.peerprepacademy.com';
-const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') ?? '*';
-
-const cors: Record<string, string> = {
-  'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Vary': 'Origin',
-};
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...cors, 'Content-Type': 'application/json' },
-  });
-}
-
-interface Payload {
-  action?: 'set_pin';
-  kind?: 'tutor' | 'tutee';
-  username?: string;
-  pin?: string;
-  email?: string;
-  display_name?: string;
-  tutor_id?: string;
-  user_id?: string;
-  contact_email?: string;
-}
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 Deno.serve(async (req: Request): Promise<Response> => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+  const call = await requireAdmin(req);
+  if (call instanceof Response) return call;
+  const { admin, callerId, body } = call;
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL');
-
-  // Secret keys arrive as a JSON map so a project can rotate them without a
-  // redeploy; 'default' is the one currently in force.
-  let secretKey: string | undefined;
-  try {
-    secretKey = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')!)['default'];
-  } catch {
-    secretKey = undefined;
-  }
-  if (!supabaseUrl || !secretKey) return json({ error: 'Function is not configured.' }, 500);
-
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
-  if (!token) return json({ error: 'Missing bearer token.' }, 401);
-
-  const admin = createClient(supabaseUrl, secretKey, { auth: { persistSession: false } });
-
-  // 1. Is the token real and unexpired?
-  const { data: caller, error: callerErr } = await admin.auth.getUser(token);
-  if (callerErr || !caller?.user) return json({ error: 'Invalid or expired session.' }, 401);
-
-  // 2. Is the caller an admin? Role lives in profiles, not in the JWT, so a
-  //    forged claim cannot get anyone in here.
-  const { data: profile, error: profileErr } = await admin
-    .from('profiles')
-    .select('role')
-    .eq('id', caller.user.id)
-    .maybeSingle();
-  if (profileErr) return json({ error: 'Could not verify your account.' }, 500);
-  if (!profile || profile.role !== 'admin') return json({ error: 'Admins only.' }, 403);
-
-  let body: Payload;
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: 'Expected a JSON body.' }, 400);
-  }
-
-  // Resetting a PIN rides on this function rather than getting its own: the
-  // caller verification above is the whole point, and duplicating it would
-  // mean two places to get it wrong.
-  if (body.action === 'set_pin') {
-    const targetId = (body.user_id ?? '').trim();
-    const newPin = String(body.pin ?? '');
-    if (!targetId) return json({ error: 'A user is required.' }, 400);
-    if (newPin.length < 4) return json({ error: 'PIN must be at least 4 characters.' }, 400);
-
-    const { data: target, error: targetErr } = await admin
-      .from('profiles')
-      .select('role')
-      .eq('id', targetId)
-      .maybeSingle();
-    if (targetErr) return json({ error: 'Could not look that account up.' }, 500);
-    if (!target) return json({ error: 'No such account.' }, 404);
-    // An admin's password is not a PIN an admin hands out, and letting one
-    // admin overwrite another's would be a takeover of the whole project.
-    if (target.role === 'admin') return json({ error: 'Admin passwords are changed by password reset, not here.' }, 403);
-
-    const { error: pinErr } = await admin.auth.admin.updateUserById(targetId, { password: newPin });
-    if (pinErr) return json({ error: pinErr.message ?? 'Could not set the PIN.' }, 400);
-
-    return json({ id: targetId }, 200);
+  if (body.action === 'send_setup' || body.action === 'setup_link') {
+    const target = await loadTarget(admin, callerId, body.user_id);
+    if (target instanceof Response) return target;
+    if (target.role !== 'tutor' && target.role !== 'tutee') return json({ error: 'Only tutors and tutees sign in with a PIN.' }, 400);
+    if (!target.active) return json({ error: 'That account is deactivated. Reactivate it first.' }, 400);
+    const p = target as SetupProfile;
+    if (body.action === 'setup_link') {
+      const { link, expires } = await mintSetupLink(admin, p.id, WELCOME_TTL_MS);
+      return json({ id: p.id, setup_link: link, expires });
+    }
+    const to = await setupAddress(admin, p);
+    if (!to) {
+      return json({ error: p.role === 'tutor'
+        ? 'This tutor has no confirmed contact email, so there is nowhere to send it. Use Copy setup link and text it to them.'
+        : 'This tutee has no email address to send it to.' }, 400);
+    }
+    const reset = body.reset === true;
+    const { link, expires } = await mintSetupLink(admin, p.id, reset ? RESET_TTL_MS : WELCOME_TTL_MS);
+    const res = await emailSetupLink(admin, p, to, link, reset ? 'reset' : 'welcome', expires);
+    if (!res.ok) return json({ error: res.error ?? 'Could not send the email.' }, 502);
+    return json({ id: p.id, emailed_to: to, expires });
   }
 
   const kind = body.kind;
-  const displayName = (body.display_name ?? '').trim();
+  const displayName = String(body.display_name ?? '').trim();
   if (kind !== 'tutor' && kind !== 'tutee') return json({ error: 'kind must be "tutor" or "tutee".' }, 400);
   if (!displayName) return json({ error: 'A display name is required.' }, 400);
+  if (displayName.length > 80) return json({ error: 'Keep the name under 80 characters.' }, 400);
 
   let email: string;
-  let password: string;
   let username: string | null = null;
-  // Where a tutor's reminders go. Their sign-in address is synthetic, so this
-  // is the only real one; a tutee's login address is copied by a trigger.
+  // Where a tutor's mail goes. Their sign-in address is synthetic, so this is
+  // the only real one, and it is optional: without it the admin copies the
+  // setup link and sends it some other way. A tutee's sign-in address is a
+  // real inbox and is copied to their contact email by a trigger (013).
   let contactEmail = '';
+  let meetingLink = '';
 
   if (kind === 'tutor') {
-    username = (body.username ?? '').trim().toLowerCase();
-    password = String(body.pin ?? '');
+    username = String(body.username ?? '').trim().toLowerCase();
     if (!/^[a-z0-9._-]{2,32}$/.test(username)) {
-      return json({ error: 'Username must be 2\u201332 characters: letters, digits, dot, dash or underscore.' }, 400);
+      return json({ error: 'Username must be 2–32 characters: letters, digits, dot, dash or underscore.' }, 400);
     }
-    if (password.length < 4) return json({ error: 'PIN must be at least 4 characters.' }, 400);
     email = `${username}@${TUTOR_EMAIL_DOMAIN}`;
-    contactEmail = (body.contact_email ?? '').trim().toLowerCase();
-    if (contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) {
-      return json({ error: 'Enter a valid contact email, or leave it blank.' }, 400);
-    }
+    contactEmail = String(body.contact_email ?? '').trim().toLowerCase();
+    if (contactEmail && !EMAIL_RE.test(contactEmail)) return json({ error: 'Enter a valid contact email, or leave it blank.' }, 400);
     if (contactEmail.endsWith('@' + TUTOR_EMAIL_DOMAIN.toLowerCase())) {
       return json({ error: 'That is a tutor sign-in address, not an inbox. Use an address they read.' }, 400);
     }
+    meetingLink = String(body.default_meeting_link ?? '').trim();
+    if (meetingLink && !isLink(meetingLink)) return json({ error: 'The meeting link must be a plain https:// link.' }, 400);
   } else {
-    email = (body.email ?? '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'A valid email is required.' }, 400);
-    password = String(body.pin ?? '');
-    if (password.length < 4) return json({ error: 'PIN must be at least 4 characters.' }, 400);
+    email = String(body.email ?? '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) return json({ error: 'A valid email is required: it is how they sign in and where their invite goes.' }, 400);
   }
+  if (body.tutor_id !== undefined && body.tutor_id !== '' && !isUuid(body.tutor_id)) return json({ error: 'That tutor id is not valid.' }, 400);
 
-  // email_confirm skips the verification mail: the admin vouched for them.
+  // email_confirm skips Supabase's own verification mail: the admin vouched
+  // for the address, and the setup link below is the welcome.
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email,
-    password,
+    password: randomPassword(),
     email_confirm: true,
     user_metadata: { username, display_name: displayName, role: kind },
   });
-
   if (createErr || !created?.user) {
     const message = createErr?.message ?? 'Could not create the account.';
     const duplicate = /already|registered|exists|duplicate/i.test(message);
@@ -159,24 +105,41 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const id = created.user.id;
+  const warnings: string[] = [];
 
-  // The profiles row itself is written by the on_auth_user_created trigger,
-  // and its notification_prefs row by profiles_make_prefs (migration 013).
+  // The profiles row is written by on_auth_user_created with pin_set false
+  // (015), and its notification_prefs row by profiles_make_prefs (013).
   if (contactEmail) {
-    const { error: prefsErr } = await admin.from('notification_prefs')
+    const { error } = await admin.from('notification_prefs')
       .update({ contact_email: contactEmail, contact_email_verified_at: new Date().toISOString() })
       .eq('profile_id', id);
-    if (prefsErr) return json({ id, warning: `Account created, but the contact email did not save: ${prefsErr.message}` }, 207);
+    if (error) warnings.push('the contact email did not save: ' + error.message);
   }
-
+  if (meetingLink) {
+    const { error } = await admin.from('profiles').update({ default_meeting_link: meetingLink }).eq('id', id);
+    if (error) warnings.push('the meeting link did not save: ' + error.message);
+  }
   if (kind === 'tutee' && body.tutor_id) {
-    const { error: linkErr } = await admin
-      .from('tutor_tutees')
-      .insert({ tutor_id: body.tutor_id, tutee_id: id });
-    if (linkErr) {
-      return json({ id, warning: `Account created, but linking the tutor failed: ${linkErr.message}` }, 207);
-    }
+    const { error } = await admin.from('tutor_tutees').insert({ tutor_id: body.tutor_id, tutee_id: id });
+    if (error) warnings.push('linking the tutor failed: ' + error.message);
   }
 
-  return json({ id }, 201);
+  const { data: prof } = await admin.from('profiles').select('id, role, display_name, username, email, active').eq('id', id).maybeSingle();
+  const p = (prof ?? { id, role: kind, display_name: displayName, username, email, active: true }) as SetupProfile;
+  let link = '', expires = '', emailedTo: string | null = null;
+  try {
+    ({ link, expires } = await mintSetupLink(admin, id, WELCOME_TTL_MS));
+    const to = await setupAddress(admin, p);
+    if (to) {
+      const res = await emailSetupLink(admin, p, to, link, 'welcome', expires);
+      if (res.ok) emailedTo = to;
+      else warnings.push('the invite email did not send (' + (res.error ?? 'unknown error') + '); copy the setup link instead');
+    }
+  } catch (e) {
+    warnings.push(e instanceof Error ? e.message : String(e));
+  }
+
+  const out: Record<string, unknown> = { id, setup_link: link || null, expires: expires || null, emailed_to: emailedTo };
+  if (warnings.length) out.warning = 'Account created, but ' + warnings.join('; ') + '.';
+  return json(out, warnings.length ? 207 : 201);
 });
