@@ -1,7 +1,7 @@
 // impersonate — an admin's read-only "View as".
 //
-//   { user_id }              admin bearer: a 30-minute token for that tutor or
-//                            tutee, logged to impersonation_log
+//   { user_id }              admin bearer: a 30-minute token for that tutor,
+//                            tutee or parent, logged to impersonation_log
 //   { action: 'end', token } the View-as token itself: stamps ended_at on its
 //                            log row (Exit)
 //
@@ -72,7 +72,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const { data: target } = await admin.from('profiles')
     .select('id, role, display_name, username, email, active').eq('id', body.user_id).maybeSingle();
   if (!target) return json({ error: 'No such account.' }, 404);
-  if (target.role !== 'tutor' && target.role !== 'tutee') return json({ error: 'Only tutors and tutees can be viewed as.' }, 403);
+  if (target.role !== 'tutor' && target.role !== 'tutee' && target.role !== 'parent') return json({ error: 'Only tutors, tutees and parents can be viewed as.' }, 403);
   if (!target.active) return json({ error: 'That account is deactivated.' }, 400);
   if (!target.email) return json({ error: 'That account has no sign-in address.' }, 400);
   const { data: me } = await admin.from('profiles').select('display_name').eq('id', callerId).maybeSingle();
@@ -97,6 +97,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
   });
   return json({
     token, expires_at: new Date((now + TTL_S) * 1000).toISOString(), log_id: log.id,
-    user: { id: target.id, name, role: target.role === 'tutee' ? 'student' : 'tutor', email: target.email },
+    user: { id: target.id, name, role: target.role === 'tutee' ? 'student' : target.role, email: target.email },
   });
 });

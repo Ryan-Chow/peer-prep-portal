@@ -17,11 +17,11 @@
      ten-minute cache: without this a returning tab can run a new index.html
      against an old db.js and call a function that does not exist yet. They
      move as one version because they are one layer. -->
-<script src="config.js?v=17"></script>
-<script src="supabaseClient.js?v=17"></script>
-<script src="importer.js?v=17"></script>
-<script src="db.js?v=17"></script>
-<script src="finance.js?v=17"></script>
+<script src="config.js?v=18"></script>
+<script src="supabaseClient.js?v=18"></script>
+<script src="importer.js?v=18"></script>
+<script src="db.js?v=18"></script>
+<script src="finance.js?v=18"></script>
 </head>
 <body>
 <x-dc>
@@ -556,6 +556,49 @@ textarea.input { min-height: 90px; resize: vertical; }
       .home-join { width: 100%; text-align: center; box-sizing: border-box; order: -1; }
     }
 
+    /* ---- parent (017) ---- */
+    .kid-switch { display: flex; gap: 8px; flex-wrap: wrap; margin: -8px 0 18px; }
+    .kid-pill { border: 1px solid var(--color-neutral-400, #b8b8bc); background: transparent; color: inherit; border-radius: 999px; padding: 6px 16px; font: inherit; font-size: 14px; cursor: pointer; }
+    .kid-pill-on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; font-weight: 600; }
+    /* Book (018): half-hour slots, 7am to 10pm. */
+    .book-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(64px, 1fr)); min-width: 560px; user-select: none; -webkit-user-select: none; }
+    .book-day { padding: 6px 4px; text-align: center; font-size: 12px; border-bottom: 1px solid var(--color-neutral-300); }
+    .book-today { font-weight: 700; background: var(--color-accent-100); }
+    .book-time { font-size: 11px; opacity: 0.55; text-align: right; padding-right: 6px; transform: translateY(-7px); height: 22px; box-sizing: border-box; }
+    .book-cell { height: 22px; box-sizing: border-box; border-left: 1px solid var(--color-neutral-300); border-top: 1px solid color-mix(in srgb, var(--color-neutral-300) 55%, transparent); }
+    .book-open { background: #e6f4ea; cursor: pointer; }
+    .book-open:hover { background: #c9e8d2; }
+    .book-off { background: transparent; }
+    .book-busy { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text) 16%, transparent) 0 5px, transparent 5px 10px); cursor: not-allowed; }
+    .book-blocked { background: color-mix(in srgb, var(--color-text) 7%, transparent); cursor: not-allowed; }
+    .book-drag { background: #b7d3f2 !important; }
+    .book-sel { background: var(--color-accent) !important; }
+    .book-pick { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+    .book-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; opacity: 0.8; margin-bottom: 8px; align-items: center; }
+    .book-legend .book-cell { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; border: 1px solid var(--color-neutral-300); }
+    .av-grid .book-cell { height: 18px; cursor: pointer; }
+    .av-grid .book-time { height: 18px; }
+    .home-row-req { background: repeating-linear-gradient(135deg, #f1eafa 0 7px, transparent 7px 12px); }
+    .req-panel .input { font-size: 13px; }
+    @media (max-width: 800px) { .book-grid { min-width: 520px; } }
+    .pp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .pp-stat { padding: 14px 16px; }
+    .pp-stat-n { font-family: var(--font-heading); font-size: 28px; font-weight: 600; line-height: 1.1; }
+    .pp-stat-l { font-size: 12px; opacity: 0.65; margin-top: 2px; }
+    .pp-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 90px 90px; gap: 12px; align-items: center; border-top: 1px solid var(--color-neutral-300); padding: 10px 0; font-size: 14px; }
+    .pp-bar { height: 6px; border: 1px solid var(--color-neutral-300); }
+    .pp-bar > div { height: 100%; background: var(--color-accent); }
+    .ps-item { border-top: 1px solid var(--color-neutral-300); padding: 14px 0; display: flex; flex-direction: column; gap: 6px; }
+    .ps-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+    .ps-dots { display: inline-flex; gap: 4px; vertical-align: middle; }
+    .ps-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--color-accent); }
+    .ps-dot-on { background: var(--color-accent); }
+    .ps-text { white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+    @media (max-width: 640px) {
+      .pp-row { grid-template-columns: minmax(0, 1fr) 80px; }
+      .pp-row .pp-hide-sm { display: none; }
+    }
+
     /* ---- sidebar ----
        The classes live on <html> rather than on a wrapper, because the
        calculator layer is mounted outside the app shell and has to read the
@@ -794,7 +837,7 @@ textarea.input { min-height: 90px; resize: vertical; }
         </sc-if>
       </div>
     </div>
-    <p style="margin:0;font-size:12px;opacity:0.55;text-align:center;line-height:1.7;max-width:400px">Students: sign in with your email and PIN. Tutors: username and PIN. First time? Use the link in your welcome email. Admins use their email and password on the Tutor tab.</p>
+    <p style="margin:0;font-size:12px;opacity:0.55;text-align:center;line-height:1.7;max-width:400px">Students and parents: sign in with your email and PIN. Tutors: username and PIN. First time? Use the link in your welcome email. Admins use their email and password on the Tutor tab.</p>
   </div>
 </sc-if>
 
@@ -898,6 +941,10 @@ textarea.input { min-height: 90px; resize: vertical; }
     <sc-if value="{{sHome}}" hint-placeholder-val="{{false}}">
       <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Home</div>
       <h1 style="margin:4px 0 20px">{{homeGreeting}}</h1>
+      {{kidSwitcher}}
+      <sc-if value="{{hNoKids}}" hint-placeholder-val="{{false}}">
+        <p class="home-nokids" style="margin:0 0 16px;font-size:14px;opacity:0.75">No children are linked to your account yet. Ask the coordinator to link them.</p>
+      </sc-if>
       <sc-if value="{{hWarnEmail}}" hint-placeholder-val="{{false}}">
         <div class="home-warn home-warn-email" role="alert" style="border:1px solid #c9a227;background:#fff6d6;color:#4d3b00">
           <sc-if value="{{hWarnEmailAsk}}" hint-placeholder-val="{{true}}">
@@ -930,7 +977,7 @@ textarea.input { min-height: 90px; resize: vertical; }
       <sc-if value="{{hHas}}" hint-placeholder-val="{{false}}">
         <div class="card blueprint home-hero">
           <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-          <div class="home-eyebrow">Your next session</div>
+          <div class="home-eyebrow">{{hEyebrow}}</div>
           <div class="home-hero-main">
             <div class="home-who">
               <div class="home-name">{{hName}}</div>
@@ -1001,7 +1048,7 @@ textarea.input { min-height: 90px; resize: vertical; }
             <div class="card-kicker">Needs attention</div>
             <sc-if value="{{hAttnEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;opacity:0.65">Nothing needs you right now.</p></sc-if>
             <sc-for list="{{hAttn}}" as="w" hint-placeholder-count="2">
-              <div class="home-row">
+              <div class="home-row {{w.cls}}">
                 <a href="#" class="home-row-main" sc-camel-on-click="{{w.open}}"><span class="home-row-name">{{w.name}}</span><span class="home-row-when">{{w.when}} · <span style="{{w.whyStyle}}">{{w.why}}</span></span></a>
                 <button type="button" class="btn btn-ghost" style="padding:2px 10px;font-size:12px" disabled="{{w.busy}}" sc-camel-on-click="{{w.act}}">{{w.actLabel}}</button>
               </div>
@@ -1021,9 +1068,72 @@ textarea.input { min-height: 90px; resize: vertical; }
                 <div style="font-size:12px;opacity:0.65;margin-top:4px">{{a.progressText}}</div>
               </a>
             </sc-for>
-            <a href="#" style="font-size:13px" sc-camel-on-click="{{hAllWork}}">All modules →</a>
+            <a href="#" style="font-size:13px" sc-camel-on-click="{{hAllWork}}">{{hAllWorkLabel}}</a>
           </div>
         </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{sProgress}}" hint-placeholder-val="{{false}}">
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Parent</div>
+      <h1 style="margin:4px 0 20px">{{ppTitle}}</h1>
+      {{kidSwitcher}}
+      <sc-if value="{{ppNoKid}}" hint-placeholder-val="{{false}}"><p style="font-size:14px;opacity:0.75">No children are linked to your account yet.</p></sc-if>
+      <sc-if value="{{ppHasKid}}" hint-placeholder-val="{{true}}">
+        <div class="pp-stats">
+          <div class="card blueprint pp-stat"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><div class="pp-stat-n">{{ppDone}}</div><div class="pp-stat-l">assignments finished of {{ppCount}}</div></div>
+          <div class="card blueprint pp-stat"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><div class="pp-stat-n">{{ppScore}}</div><div class="pp-stat-l">answers correct overall</div></div>
+          <div class="card blueprint pp-stat pp-errors"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><div class="pp-stat-n">{{ppErrors}}</div><div class="pp-stat-l">error-log entries still to review</div></div>
+        </div>
+        <div class="card blueprint" style="margin-bottom:18px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div class="card-kicker">Assignments</div>
+          <sc-if value="{{ppEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:8px 0 0;font-size:13px;opacity:0.65">Nothing assigned yet.</p></sc-if>
+          <sc-for list="{{ppRows}}" as="r" hint-placeholder-count="3">
+            <div class="pp-row">
+              <div style="min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">{{r.title}}</div><div style="font-size:12px;opacity:0.65">{{r.subject}} · Due {{r.dueText}}<span style="{{r.overdueStyle}}">{{r.overdueText}}</span></div></div>
+              <div><div class="pp-bar"><div style="width:{{r.pctW}}"></div></div><div style="font-size:12px;opacity:0.65;margin-top:4px">{{r.progressText}}</div></div>
+              <div class="pp-hide-sm" style="font-size:13px">{{r.scoreText}}</div>
+              <div style="font-size:12px"><span class="tag" style="{{r.stateStyle}}">{{r.stateText}}</span></div>
+            </div>
+          </sc-for>
+        </div>
+        <div class="card blueprint">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div class="card-kicker">Recent activity</div>
+          <sc-if value="{{ppActEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:8px 0 0;font-size:13px;opacity:0.65">No answers submitted yet.</p></sc-if>
+          <sc-for list="{{ppActivity}}" as="a" hint-placeholder-count="3">
+            <div class="home-row"><div class="home-row-main"><span class="home-row-name">{{a.title}}</span><span class="home-row-when">{{a.when}} · {{a.progressText}}</span></div></div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </sc-if>
+
+    <sc-if value="{{sBook}}" hint-placeholder-val="{{false}}">
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">{{bookKicker}}</div>
+      <h1 style="margin:4px 0 6px">Book a session</h1>
+      <p style="margin:0 0 16px;font-size:14px;opacity:0.65">Pick a time that suits you. Your tutor confirms it, and everyone gets a calendar invite.</p>
+      {{kidSwitcher}}
+      {{bookEl}}
+    </sc-if>
+
+    <sc-if value="{{sPSessions}}" hint-placeholder-val="{{false}}">
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Parent</div>
+      <h1 style="margin:4px 0 20px">{{psTitle}}</h1>
+      {{kidSwitcher}}
+      <p class="ps-note" style="margin:0 0 16px;font-size:13px;opacity:0.7">Session notes available from Sept 23, 2026 onward.</p>
+      <div class="card blueprint">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div class="card-kicker">Notes from the tutor</div>
+        <sc-if value="{{psEmpty}}" hint-placeholder-val="{{false}}"><p style="margin:8px 0 0;font-size:13px;opacity:0.65">No session notes yet.</p></sc-if>
+        <sc-for list="{{psRows}}" as="l" hint-placeholder-count="3">
+          <div class="ps-item">
+            <div class="ps-head"><span style="font-weight:600">{{l.date}}</span><span style="font-size:13px;opacity:0.75">with {{l.tutor}}</span></div>
+            <div style="font-size:13px"><span style="opacity:0.7">Progress </span><span class="ps-dots" title="{{l.ratingTitle}}" aria-label="{{l.ratingTitle}}"><sc-for list="{{l.dots}}" as="d" hint-placeholder-count="5"><span class="{{d.cls}}"></span></sc-for></span> <span style="opacity:0.7">{{l.ratingText}}</span></div>
+            <sc-if value="{{l.hasText}}" hint-placeholder-val="{{true}}"><div class="ps-text">{{l.text}}</div></sc-if>
+            <sc-if value="{{l.noText}}" hint-placeholder-val="{{false}}"><div style="font-size:13px;opacity:0.6">No message this time.</div></sc-if>
+          </div>
+        </sc-for>
       </div>
     </sc-if>
 
@@ -1059,8 +1169,10 @@ textarea.input { min-height: 90px; resize: vertical; }
           <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabGrid}}" sc-camel-on-change="{{calPickGrid}}">Calendar</label>
           <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabRem}}" sc-camel-on-change="{{calPickRem}}">Reminders</label>
           <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabRel}}" sc-camel-on-change="{{calPickRel}}">Reliability</label>
+          <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabReq}}" sc-camel-on-change="{{calPickReq}}">{{calReqLabel}}</label>
         </div>
       </sc-if>
+      <sc-if value="{{calTabReq}}" hint-placeholder-val="{{false}}">{{calReqEl}}</sc-if>
       <sc-if value="{{calTabRel}}" hint-placeholder-val="{{false}}">
         <sc-if value="{{relUnavailable}}" hint-placeholder-val="{{false}}">
           <p style="margin:0 0 12px;font-size:14px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{relUnavailableText}}</p>
@@ -1473,9 +1585,12 @@ textarea.input { min-height: 90px; resize: vertical; }
               <label class="seg-opt"><input type="radio" name="lfprog" checked="{{o.active}}" sc-camel-on-change="{{o.pick}}">{{o.label}}</label>
             </sc-for>
           </div>
+          <span class="lf-parent-help" style="font-size:12px;margin-top:4px;{{lfParentHelpStyle}}">{{lfParentHelp}}</span>
         </div>
         <div class="field"><label>STRUGGLES / AREAS TO REVIEW</label><textarea class="input" rows="3" value="{{lfStruggles}}" sc-camel-on-change="{{onLfStruggles}}"></textarea></div>
-        <div class="field"><label>PARENT COMMUNICATION</label><textarea class="input" rows="3" value="{{lfParent}}" sc-camel-on-change="{{onLfParent}}"></textarea></div>
+        <div class="field"><label>PARENT COMMUNICATION</label><textarea class="input" rows="3" value="{{lfParent}}" sc-camel-on-change="{{onLfParent}}"></textarea>
+          <span class="lf-parent-help" style="font-size:12px;margin-top:4px;{{lfParentHelpStyle}}">{{lfParentHelp}}</span>
+        </div>
         <div class="field"><label>PAYMENT STATUS (MARK ONE)</label>
           <div class="seg" style="display:inline-flex;flex-wrap:wrap">
             <sc-for list="{{lfPaymentOpts}}" as="o" hint-placeholder-count="4">
@@ -1512,6 +1627,7 @@ textarea.input { min-height: 90px; resize: vertical; }
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;cursor:pointer" sc-camel-on-click="{{g.toggle}}">
               <span class="card-kicker">{{g.dateText}}</span>
               <span class="{{g.statusClass}}">{{g.statusLabel}}</span>
+              <sc-if value="{{g.parentVisible}}" hint-placeholder-val="{{false}}"><span class="tag pv-badge" style="border:1px solid #3b1f5c;background:#efe8f7;color:#3b1f5c" title="The parent sees its Parent communication and progress mark">Parent visible</span></sc-if>
               <span style="font-size:13px;opacity:0.7">{{g.summary}}</span>
               <span style="margin-left:auto;font-size:12px;opacity:0.6">{{g.toggleLabel}}</span>
             </div>
@@ -1577,7 +1693,7 @@ textarea.input { min-height: 90px; resize: vertical; }
                 <sc-raw-td>{{r.dateText}}</sc-raw-td><sc-raw-td>{{r.tuteeName}}</sc-raw-td>
                 <sc-raw-td class="text-muted">{{r.tutorName}}</sc-raw-td><sc-raw-td>{{r.duration}}</sc-raw-td>
                 <sc-raw-td>{{r.progress}}</sc-raw-td><sc-raw-td>{{r.payment}}</sc-raw-td>
-                <sc-raw-td><span class="{{r.statusClass}}">{{r.statusLabel}}</span></sc-raw-td>
+                <sc-raw-td><span class="{{r.statusClass}}">{{r.statusLabel}}</span> <sc-if value="{{r.parentVisible}}" hint-placeholder-val="{{false}}"><span class="tag pv-badge" style="border:1px solid #3b1f5c;background:#efe8f7;color:#3b1f5c" title="The parent sees its Parent communication and progress mark">Parent visible</span></sc-if></sc-raw-td>
                 <sc-raw-td><a href="#" style="font-size:12px;text-decoration:none" sc-camel-on-click="{{r.toggle}}">{{r.toggleLabel}}</a></sc-raw-td>
               </sc-raw-tr>
             </sc-for>
@@ -1591,6 +1707,7 @@ textarea.input { min-height: 90px; resize: vertical; }
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <span class="card-kicker">{{g.heading}}</span>
               <span class="{{g.statusClass}}">{{g.statusLabel}}</span>
+              <sc-if value="{{g.parentVisible}}" hint-placeholder-val="{{false}}"><span class="tag pv-badge" style="border:1px solid #3b1f5c;background:#efe8f7;color:#3b1f5c" title="The parent sees its Parent communication and progress mark">Parent visible</span></sc-if>
               <a href="#" style="margin-left:auto;font-size:12px;text-decoration:none" sc-camel-on-click="{{g.toggle}}">Close</a>
             </div>
             <sc-for list="{{g.fields}}" as="f" hint-placeholder-count="9">
@@ -1769,12 +1886,38 @@ textarea.input { min-height: 90px; resize: vertical; }
             <button type="button" class="btn btn-secondary copy-setup" sc-camel-on-click="{{sCopySetup}}">{{sCopyLabel}}</button>
           </sc-if>
         </div>
+        <div class="card blueprint new-parent" style="display:flex;flex-direction:column;gap:14px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div class="card-kicker">New parent</div>
+          <div class="field"><label>Name</label><input class="input" value="{{pName}}" sc-camel-on-change="{{onPName}}"></div>
+          <div class="field"><label>Email (required)</label><input class="input" type="email" value="{{pEmail}}" sc-camel-on-change="{{onPEmail}}">
+            <span style="font-size:12px;opacity:0.6;margin-top:4px">They sign in with it on the Student tab, and their welcome email goes there.</span>
+          </div>
+          <div class="field"><label>Children</label>
+            <input class="input" type="search" placeholder="Filter tutees" aria-label="Filter tutees" value="{{pKidFilter}}" sc-camel-on-change="{{onPKidFilter}}" style="margin-bottom:6px">
+            <div class="pick-list" style="max-height:150px;overflow:auto;border:1px solid var(--color-neutral-300);padding:6px 8px;display:flex;flex-direction:column;gap:4px">
+              <sc-if value="{{pNoKids}}" hint-placeholder-val="{{false}}"><span style="font-size:13px;opacity:0.6">No tutees match.</span></sc-if>
+              <sc-for list="{{pKidOpts}}" as="k" hint-placeholder-count="3">
+                <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" checked="{{k.checked}}" sc-camel-on-change="{{k.toggle}}">{{k.name}}</label>
+              </sc-for>
+            </div>
+            <span style="font-size:12px;opacity:0.6;margin-top:4px">{{pKidCount}}</span>
+          </div>
+          <button type="button" class="btn btn-primary blueprint" style="margin-top:auto" disabled="{{pBusy}}" sc-camel-on-click="{{createParent}}"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Create parent</button>
+          <sc-if value="{{hasPMsg}}" hint-placeholder-val="{{false}}"><p class="p-msg" style="margin:0;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{pMsg}}</p></sc-if>
+          <sc-if value="{{hasPSetup}}" hint-placeholder-val="{{false}}">
+            <button type="button" class="btn btn-secondary copy-setup" sc-camel-on-click="{{pCopySetup}}">{{pCopyLabel}}</button>
+          </sc-if>
+        </div>
       </div>
       <sc-if value="{{hasUMsg}}" hint-placeholder-val="{{false}}"><p style="margin:0 0 20px;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{uMsg}}</p></sc-if>
-      <h2 style="margin:0 0 12px">Tutees</h2>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px">
+        <h2 style="margin:0">Tutees</h2>
+        <button type="button" class="btn btn-secondary bulk-link" style="padding:4px 12px;font-size:13px;margin-left:auto" sc-camel-on-click="{{openBulkLink}}">Link parents…</button>
+      </div>
       <div style="overflow-x:auto;margin-bottom:32px">
         <sc-raw-table class="table">
-          <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Email</sc-raw-th><sc-raw-th>Tutor</sc-raw-th><sc-raw-th>Account</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
+          <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Email</sc-raw-th><sc-raw-th>Tutor</sc-raw-th><sc-raw-th>Parents</sc-raw-th><sc-raw-th>Account</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
           <sc-raw-tbody>
             <sc-for list="{{studentRows}}" as="r" hint-placeholder-count="4">
               <sc-raw-tr>
@@ -1783,6 +1926,10 @@ textarea.input { min-height: 90px; resize: vertical; }
                 <sc-raw-td><sc-raw-select class="input" style="max-width:180px;padding:4px 8px" value="{{r.tutorId}}" aria-label="{{r.tutorAria}}" disabled="{{r.inactive}}" sc-camel-on-change="{{r.onLink}}">
                   <sc-for list="{{r.options}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
                 </sc-raw-select></sc-raw-td>
+                <sc-raw-td style="font-size:12px;min-width:150px"><div class="link-chips" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+                  <sc-for list="{{r.parents}}" as="c" hint-placeholder-count="1"><span class="tag link-chip" style="display:inline-flex;gap:4px;align-items:center">{{c.name}}<button type="button" class="chip-x" style="border:0;background:transparent;cursor:pointer;padding:0 2px;font-size:13px;line-height:1;color:inherit" title="{{c.title}}" aria-label="{{c.title}}" sc-camel-on-click="{{c.unlink}}">&#215;</button></span></sc-for>
+                  <button type="button" class="btn btn-ghost link-add" style="padding:1px 8px;font-size:12px" disabled="{{r.inactive}}" sc-camel-on-click="{{r.addLink}}">+Link</button>
+                </div></sc-raw-td>
                 <sc-raw-td style="font-size:12px"><span class="tag acct-tag" style="{{r.acctStyle}}">{{r.acctLabel}}</span><div style="opacity:0.65;margin-top:2px">{{r.acctDetail}}</div></sc-raw-td>
                 <sc-raw-td style="text-align:right;white-space:nowrap">
                   <sc-if value="{{r.canInvite}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" title="{{r.inviteTitle}}" sc-camel-on-click="{{r.resendInvite}}">Resend invite</button></sc-if>
@@ -1822,6 +1969,36 @@ textarea.input { min-height: 90px; resize: vertical; }
           </sc-raw-tbody>
         </sc-raw-table>
       </div>
+      <h2 style="margin:32px 0 12px">Parents</h2>
+      <sc-if value="{{noParentRows}}" hint-placeholder-val="{{false}}"><p style="font-size:14px;opacity:0.65">No parent accounts yet.</p></sc-if>
+      <sc-if value="{{hasParentRows}}" hint-placeholder-val="{{true}}">
+        <div style="overflow-x:auto" class="parent-table">
+          <sc-raw-table class="table">
+            <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Email</sc-raw-th><sc-raw-th>Kids</sc-raw-th><sc-raw-th>Account</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
+            <sc-raw-tbody>
+              <sc-for list="{{parentRows}}" as="q" hint-placeholder-count="2">
+                <sc-raw-tr>
+                  <sc-raw-td><span style="{{q.nameStyle}}">{{q.name}}</span><sc-if value="{{q.inactive}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral" style="margin-left:6px">Deactivated</span></sc-if><sc-if value="{{q.noEmail}}" hint-placeholder-val="{{false}}"> <span class="tag tag-noemail" style="margin-left:6px;border:1px solid #8a5a00;background:#fdf3dc;color:#5c3d00" title="{{q.noEmailTitle}}">{{q.noEmailLabel}}</span></sc-if></sc-raw-td>
+                  <sc-raw-td class="text-muted">{{q.email}}</sc-raw-td>
+                  <sc-raw-td style="font-size:12px;min-width:150px"><div class="link-chips" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+                  <sc-for list="{{q.kids}}" as="c" hint-placeholder-count="1"><span class="tag link-chip" style="display:inline-flex;gap:4px;align-items:center">{{c.name}}<button type="button" class="chip-x" style="border:0;background:transparent;cursor:pointer;padding:0 2px;font-size:13px;line-height:1;color:inherit" title="{{c.title}}" aria-label="{{c.title}}" sc-camel-on-click="{{c.unlink}}">&#215;</button></span></sc-for>
+                  <button type="button" class="btn btn-ghost link-add" style="padding:1px 8px;font-size:12px" disabled="{{q.inactive}}" sc-camel-on-click="{{q.addLink}}">+Link</button>
+                </div></sc-raw-td>
+                  <sc-raw-td style="font-size:12px"><span class="tag acct-tag" style="{{q.acctStyle}}">{{q.acctLabel}}</span><div style="opacity:0.65;margin-top:2px">{{q.acctDetail}}</div></sc-raw-td>
+                  <sc-raw-td style="text-align:right;white-space:nowrap">
+                    <sc-if value="{{q.canInvite}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{q.busy}}" title="{{q.inviteTitle}}" sc-camel-on-click="{{q.resendInvite}}">Resend invite</button></sc-if>
+                    <sc-if value="{{q.canCopy}}" hint-placeholder-val="{{false}}"><button type="button" class="{{q.copyClass}}" style="padding:2px 8px;font-size:12px" disabled="{{q.busy}}" sc-camel-on-click="{{q.copyLink}}">{{q.copyLabel}}</button></sc-if>
+                    <sc-if value="{{q.canReset}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{q.busy}}" sc-camel-on-click="{{q.resetPin}}">Reset PIN</button></sc-if>
+                    <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" sc-camel-on-click="{{q.edit}}">Edit</button>
+                    <sc-if value="{{q.inactive}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{q.busy}}" sc-camel-on-click="{{q.reactivate}}">Reactivate</button></sc-if>
+                    <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px;color:#8c1d18" sc-camel-on-click="{{q.del}}">Delete</button>
+                  </sc-raw-td>
+                </sc-raw-tr>
+              </sc-for>
+            </sc-raw-tbody>
+          </sc-raw-table>
+        </div>
+      </sc-if>
     </sc-if>
 
     <sc-if value="{{sModules}}" hint-placeholder-val="{{false}}">
@@ -2239,6 +2416,7 @@ textarea.input { min-height: 90px; resize: vertical; }
         <sc-if value="{{popHasSeries}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;opacity:0.6">{{popSeries}}</div></sc-if>
         <sc-if value="{{popHasLogState}}" hint-placeholder-val="{{false}}"><div style="{{popLogStyle}};font-size:13px">{{popLogState}}</div></sc-if>
         <sc-if value="{{popHasBell}}" hint-placeholder-val="{{false}}"><div class="cal-pop-bell" style="display:flex;align-items:center;gap:6px;font-size:13px;{{popBellStyle}}">{{popBellIcon}}<span>{{popBell}}</span></div></sc-if>
+        <sc-if value="{{popHasRequest}}" hint-placeholder-val="{{false}}"><div class="pop-request">{{popRequestEl}}</div></sc-if>
         <sc-if value="{{popHasErr}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{popErr}}</p></sc-if>
         <div style="display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--color-neutral-300);padding-top:10px">
           <sc-if value="{{popCanConfirm}}" hint-placeholder-val="{{false}}">
@@ -2268,7 +2446,7 @@ textarea.input { min-height: 90px; resize: vertical; }
           </sc-if>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px">
-          <a href="{{popGoogle}}" target="_blank" rel="noopener noreferrer">Add to Google Calendar</a>
+          <sc-if value="{{popNotPending}}" hint-placeholder-val="{{true}}"><a href="{{popGoogle}}" target="_blank" rel="noopener noreferrer">Add to Google Calendar</a></sc-if>
           <sc-if value="{{popCanWrite}}" hint-placeholder-val="{{false}}">
             <a href="#" style="margin-left:auto;color:#8c1d18" sc-camel-on-click="{{popDelete}}">Delete</a>
           </sc-if>
@@ -2376,6 +2554,11 @@ textarea.input { min-height: 90px; resize: vertical; }
             </sc-raw-select>
           </div>
         </sc-if>
+        <sc-if value="{{ueIsParent}}" hint-placeholder-val="{{false}}">
+          <div class="field"><label for="ue-pemail">Email</label><input id="ue-pemail" class="input" type="email" value="{{ueEmail}}" sc-camel-on-change="{{onUeEmail}}">
+            <span style="font-size:12px;opacity:0.6;margin-top:4px">They sign in with it. Their children are linked from the Users tab.</span>
+          </div>
+        </sc-if>
         <sc-if value="{{ueIsTutor}}" hint-placeholder-val="{{false}}">
           <div class="field"><label for="ue-username">Username</label><input id="ue-username" class="input" value="{{ueUsername}}" sc-camel-on-change="{{onUeUsername}}">
             <span style="font-size:12px;opacity:0.6;margin-top:4px">{{ueUsernameHint}}</span>
@@ -2386,6 +2569,7 @@ textarea.input { min-height: 90px; resize: vertical; }
           <div class="field"><label for="ue-link">Default meeting link</label><input id="ue-link" class="input" type="url" placeholder="https://zoom.us/j/…" style="{{ueLinkStyle}}" value="{{ueLink}}" sc-camel-on-change="{{onUeLink}}">
             <span style="font-size:12px;margin-top:4px;{{ueLinkHintStyle}}">{{ueLinkHint}}</span>
           </div>
+          {{ueBookingEl}}
           <div class="field"><label>Tutees</label>
             <sc-if value="{{ueNoTutees}}" hint-placeholder-val="{{false}}"><span style="font-size:13px;opacity:0.65">No active tutees yet.</span></sc-if>
             <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto">
@@ -2437,16 +2621,50 @@ textarea.input { min-height: 90px; resize: vertical; }
     </div>
   </sc-if>
 
+  <sc-if value="{{hasPLink}}" hint-placeholder-val="{{false}}">
+    <div style="position:fixed;inset:0;background:rgba(24,26,30,0.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50" sc-camel-on-click="{{plClose}}">
+      <div class="card blueprint plink-dialog" role="dialog" aria-modal="true" aria-label="Link parents" style="max-width:620px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;background:var(--color-neutral-100);max-height:92vh;overflow:auto" sc-camel-on-click="{{plStop}}">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div class="card-kicker">Link parents</div>
+        <p style="margin:0;font-size:13px;opacity:0.7">Every parent ticked on the left is linked to every tutee ticked on the right. Links that already exist are left as they are.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
+          <div class="field"><label>Parents</label>
+            <input class="input" type="search" placeholder="Filter" aria-label="Filter parents" value="{{plPFilter}}" sc-camel-on-change="{{onPlPFilter}}" style="margin-bottom:6px">
+            <div class="pl-parents" style="max-height:220px;overflow:auto;border:1px solid var(--color-neutral-300);padding:6px 8px;display:flex;flex-direction:column;gap:4px">
+              <sc-if value="{{plNoParents}}" hint-placeholder-val="{{false}}"><span style="font-size:13px;opacity:0.6">No parent accounts match.</span></sc-if>
+              <sc-for list="{{plParents}}" as="o" hint-placeholder-count="3"><label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" checked="{{o.checked}}" sc-camel-on-change="{{o.toggle}}">{{o.name}}</label></sc-for>
+            </div>
+          </div>
+          <div class="field"><label>Tutees</label>
+            <input class="input" type="search" placeholder="Filter" aria-label="Filter tutees" value="{{plTFilter}}" sc-camel-on-change="{{onPlTFilter}}" style="margin-bottom:6px">
+            <div class="pl-tutees" style="max-height:220px;overflow:auto;border:1px solid var(--color-neutral-300);padding:6px 8px;display:flex;flex-direction:column;gap:4px">
+              <sc-if value="{{plNoTutees}}" hint-placeholder-val="{{false}}"><span style="font-size:13px;opacity:0.6">No tutees match.</span></sc-if>
+              <sc-for list="{{plTutees}}" as="o" hint-placeholder-count="3"><label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" checked="{{o.checked}}" sc-camel-on-change="{{o.toggle}}">{{o.name}}</label></sc-for>
+            </div>
+          </div>
+        </div>
+        <p style="margin:0;font-size:13px">{{plSummary}}</p>
+        <sc-if value="{{plHasErr}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{plErr}}</p></sc-if>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="btn btn-ghost" sc-camel-on-click="{{plClose}}">Cancel</button>
+          <button type="button" class="btn btn-primary blueprint pl-save" disabled="{{plCantSave}}" sc-camel-on-click="{{plSave}}"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Link</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{hasNameEdit}}" hint-placeholder-val="{{false}}">
     <div style="position:fixed;inset:0;background:rgba(24,26,30,0.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50" sc-camel-on-click="{{neClose}}">
       <div class="card blueprint" role="dialog" aria-modal="true" aria-label="Edit your name" style="max-width:400px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;background:var(--color-neutral-100)" sc-camel-on-click="{{neStop}}">
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
         <div class="card-kicker">Your profile</div>
         <div class="field"><label for="ne-name">Display name</label><input id="ne-name" class="input" value="{{neValue}}" sc-camel-on-change="{{onNeValue}}"></div>
-        <div class="field"><label for="ne-link">Your Zoom or Meet room</label><input id="ne-link" class="input" type="url" placeholder="https://zoom.us/j/…" value="{{neLink}}" sc-camel-on-change="{{onNeLink}}">
-          <span style="font-size:12px;opacity:0.6;margin-top:4px">Sessions booked without their own link use this one.</span>
-        </div>
-        <p style="margin:0;font-size:12px;opacity:0.65">This is how your tutees and the coordinator see you. An admin changes your username. Forgot your PIN? Sign out and use “Forgot PIN?”.</p>
+        <sc-if value="{{neIsTutor}}" hint-placeholder-val="{{true}}">
+          <div class="field"><label for="ne-link">Your Zoom or Meet room</label><input id="ne-link" class="input" type="url" placeholder="https://zoom.us/j/…" value="{{neLink}}" sc-camel-on-change="{{onNeLink}}">
+            <span style="font-size:12px;opacity:0.6;margin-top:4px">Sessions booked without their own link use this one.</span>
+          </div>
+        </sc-if>
+        <p style="margin:0;font-size:12px;opacity:0.65">{{neNote}}</p>
         <sc-if value="{{neHasErr}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{neErr}}</p></sc-if>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button type="button" class="btn btn-ghost" sc-camel-on-click="{{neClose}}">Cancel</button>
@@ -2611,7 +2829,7 @@ class Component extends DCLogic {
     assign: this.blankAssign(),
     // tSetup / sSetup: the setup link of the account just created, for the
     // Copy button under its message.
-    admin: { tName: '', tUsername: '', tContact: '', tLink: '', tMsg: '', tBusy: false, tSetup: '', tCopied: false, sName: '', sEmail: '', sTutor: '', sMsg: '', sBusy: false, sSetup: '', sCopied: false, mTitle: '', mSubject: '', uMsg: '', busy: {} },
+    admin: { tName: '', tUsername: '', tContact: '', tLink: '', tMsg: '', tBusy: false, tSetup: '', tCopied: false, sName: '', sEmail: '', sTutor: '', sMsg: '', sBusy: false, sSetup: '', sCopied: false, pName: '', pEmail: '', pKids: {}, pKidFilter: '', pMsg: '', pBusy: false, pSetup: '', pCopied: false, mTitle: '', mSubject: '', uMsg: '', busy: {} },
     editor: { title: '', subject: '', editing: null, msg: '' },
     imp: this.blankImport(),
     // One confirmation dialog serves every destructive action; the object in
@@ -2653,6 +2871,17 @@ class Component extends DCLogic {
     // The Users tab's two dialogs and a tutor's own-name dialog. Edit buffers,
     // like the session sheets: nothing reaches db until Save.
     userEdit: null,
+    // The Link parents dialog (017): { parents: {id: true}, tutees: {id: true}, busy, err }.
+    plink: null,
+    kidId: '',
+    // Book (018): what the booking screen is showing and the slot picked.
+    book: { for: '', opts: null, loading: false, err: '', tutorId: '', mode: 'zoom', location: '', week: '', sel: null, pick: null, drag: null, hover: null, note: '', msg: '', sending: false, sendErr: '' },
+    // The request panel being answered: { id, mode: '' | 'propose' | 'decline' | 'declineProp', date, time, minutes, note, busy, err }.
+    reqUi: null,
+    // Admin painting a tutor's availability grid: { tutorId, wd, a, b, value }.
+    availPaint: null,
+    // Admin editing a tutor's booking settings: { tutorId, bookable, minNoticeHours, maxDaysAhead, durations, busy, msg, err }.
+    bookCfg: null,
     userDel: null,
     nameEdit: null,
     // Anyone but an admin: their reminder settings, buffered until Save.
@@ -2701,7 +2930,11 @@ class Component extends DCLogic {
           if (next) { window.db.viewAs.start(next).catch((err) => this.setState({ flash: (err && err.message) || 'View as did not start.' })); }
           if (note) this.setState({ flash: note });
         }
-        if (me && at === 'login') this.setState({ route: this.homeRoute(me.role), login: this.blankLogin() });
+        if (me && at === 'login') {
+          const book = this._pendingBook && (me.role === 'student' || me.role === 'parent');
+          this._pendingBook = false;
+          this.setState({ route: book ? { name: 'book' } : this.homeRoute(me.role), login: this.blankLogin() });
+        }
         else if (!me && at !== 'login') {
           // Signing out takes the calculator with it. Leaving it mounted would
           // hand the next person at this browser the last one's working, and
@@ -2777,7 +3010,15 @@ class Component extends DCLogic {
   // session's log) or #action=<signed token> (session-action, signed in or
   // not). Read once and wiped, so a reload does not replay it.
   readHashLink() {
-    const m = /^#(log|action|setup)=([A-Za-z0-9._-]+)$/.exec(window.location.hash || '');
+    // #book (018): the booking screen, after sign-in if need be.
+    if ((window.location.hash || '') === '#book') {
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { window.location.hash = ''; }
+      const me0 = window.db.me();
+      if (me0 && (me0.role === 'student' || me0.role === 'parent')) this.setState({ route: { name: 'book' } });
+      else if (!me0) this._pendingBook = true;
+      return;
+    }
+    const m = /^#(log|action|setup|request)=([A-Za-z0-9._-]+)$/.exec(window.location.hash || '');
     if (!m) return;
     try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { window.location.hash = ''; }
     if (m[1] === 'setup') {
@@ -2794,6 +3035,9 @@ class Component extends DCLogic {
       return;
     }
     const db = window.db;
+    // #request=<id> is a booking request's "Propose another time": the
+    // popover, where Propose change is. openLogLink opens that for a session
+    // still to come.
     if (db.me() && db.getSession(m[2])) this.openLogLink(m[2]);
     else this._pendingLog = m[2];
   }
@@ -2813,7 +3057,7 @@ class Component extends DCLogic {
   // for a group (one sheet per tutee), to the session on the calendar.
   openLogLink(id) {
     const db = window.db, me = db.me(), s = db.getSession(id);
-    if (!me || !s || me.role === 'student') return;
+    if (!me || !s || me.role === 'student' || me.role === 'parent') return;
     const cal = Object.assign({}, this.state.cal, { tab: 'grid', anchor: db.localDate(s.start) });
     if (me.role === 'tutor' && s.start <= Date.now() && s.status !== 'cancelled' && db.getSessionGroup(id).length <= 1) {
       this.setState({ cal: cal }, () => this.openSessionLog(s, 'calendar'));
@@ -2935,7 +3179,7 @@ class Component extends DCLogic {
   // screen should refuse for the same reason the server would.
   viewerContext(route, me) {
     const db = window.db;
-    if (!db || !me) return null;
+    if (!db || !me || me.role === 'parent') return null;
     const staff = me.role !== 'student';
     const mode = !staff ? 'live' : (route.mode === 'review' ? 'review' : route.mode === 'preview' ? 'preview' : null);
     if (!mode) return null;
@@ -3523,6 +3767,7 @@ class Component extends DCLogic {
     video: ['M3 7h12v10H3z', 'M15 10.5l6-3.5v10l-6-3.5'],
     code: ['M8 7l-5 5 5 5', 'M16 7l5 5-5 5', 'M13.5 4l-3 16'],
     calendar: ['M4 5h16v16H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
+    book: ['M4 5h16v16H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4', 'M12 13v5', 'M9.5 15.5h5'],
     errors: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M12 7.5v6', 'M12 16.5v.5'],
     students: ['M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8z', 'M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1', 'M16 3.3a4 4 0 0 1 0 7.4', 'M22 21v-1a6 6 0 0 0-4-5.6'],
     library: ['M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2a2 2 0 0 0 2 2h14', 'M8 7h8', 'M8 11h6'],
@@ -3552,6 +3797,448 @@ class Component extends DCLogic {
   }
 
   // links: [{ name, label, icon, badge }]; active: the route name to light.
+  // A parent's child picker: one pill per child, the chosen one filled.
+  renderKidSwitcher(kids, kidId) {
+    const R = React;
+    return R.createElement('div', { className: 'kid-switch', role: 'tablist', 'aria-label': 'Choose a child', key: 'kids' },
+      kids.map((k) => R.createElement('button', {
+        key: k.id, type: 'button', role: 'tab', 'aria-selected': k.id === kidId ? 'true' : 'false',
+        className: 'kid-pill' + (k.id === kidId ? ' kid-pill-on' : ''),
+        onClick: () => this.setState({ kidId: k.id })
+      }, k.name)));
+  }
+
+  // ---- booking (018) -------------------------------------------------------
+
+  static money(c) { return c == null ? '' : '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  static BOOK_FIRST_MIN = 7 * 60;
+  static BOOK_LAST_MIN = 22 * 60;
+  static REQUEST_HOURS = 48;
+
+  // One request's state and the buttons for whoever is looking: the tutor
+  // (or an admin for them) accepts, proposes or declines; the tutee or
+  // parent cancels, or answers a proposed time. Used by the calendar
+  // popover, Home, Book and the admin's Requests tab.
+  renderRequestPanel(s, me, opts) {
+    const R = React, db = window.db, C = Component, o = opts || {};
+    const cur = this.state.reqUi && this.state.reqUi.id === s.id ? this.state.reqUi : { id: s.id, mode: '' };
+    const setU = (patch) => {
+      const base = this.state.reqUi && this.state.reqUi.id === s.id ? this.state.reqUi : { id: s.id, mode: '' };
+      this.setState({ reqUi: Object.assign({}, base, patch) });
+    };
+    const run = (action, extra, done) => () => {
+      if (cur.busy) return;
+      setU({ busy: true, err: '' });
+      db.booking.answer(s.id, action, extra).then(
+        () => { this.setState({ reqUi: null }); if (done) done(); },
+        (err) => setU({ busy: false, err: (err && err.message) || 'That did not save.' })
+      );
+    };
+    const nameOf = (id) => { const u = id && db.getUser(id); return u ? u.name : ''; };
+    const tutorSide = me.role === 'admin' || (me.role === 'tutor' && s.tutorId === me.id);
+    const kid = nameOf(s.tuteeId) || 'the student';
+    const booker = s.requestedBy === s.tuteeId ? kid : (nameOf(s.requestedBy) || kid + '’s parent');
+    const tutor = nameOf(s.tutorId) || 'the tutor';
+    const mins = (a, b) => Math.round((b - a) / 60000);
+    const span = (a, b) => new Date(a).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' +
+      this.fmtClock(a) + '–' + this.fmtClock(b) + ' (' + mins(a, b) + ' min)';
+    const line = (label, value, cls) => value ? R.createElement('div', { className: cls || '', style: { fontSize: '13px' } },
+      label ? R.createElement('span', { style: { opacity: 0.65 } }, label + ' ') : null, value) : null;
+    const btn = (label, onClick, kind, cls) => R.createElement('button', {
+      type: 'button', className: 'btn ' + (kind || 'btn-ghost') + (cls ? ' ' + cls : ''), disabled: !!cur.busy, onClick: onClick,
+      style: { padding: '3px 10px', fontSize: '12px' }
+    }, label);
+    const field = (label, el) => R.createElement('label', { className: 'field', style: { display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px', flex: '1 1 120px' } },
+      R.createElement('span', { style: { opacity: 0.7 } }, label), el);
+    const left = s.awaitingSince ? s.awaitingSince + C.REQUEST_HOURS * 3600000 - Date.now() : null;
+    const expires = left == null ? '' : left <= 0 ? 'Expires at the next check' : 'Expires in ' + (left < 3600000 ? Math.max(1, Math.round(left / 60000)) + ' min' : Math.round(left / 3600000) + ' h') + ' if nobody answers';
+
+    const kids = [];
+    if (!o.compact) {
+      kids.push(line('Requested by', booker + (s.requestedAt ? ' · ' + this.fmtStamp(s.requestedAt) : '')));
+      kids.push(line('', s.mode === 'in_person' ? 'In person: ' + (s.location || 'place to be agreed') : 'Online (Zoom link added when accepted)'));
+      if (s.notes) kids.push(line('Note:', '“' + s.notes + '”'));
+    }
+    if (o.compact) { /* the list row shows the estimate */ }
+    else if (s.estimatedCents != null && me.role !== 'tutor') kids.push(line('Estimated:', C.money(s.estimatedCents) + ' for ' + mins(s.start, s.end) + ' min', 'req-est'));
+    else if (s.estimatedCents == null && (me.role === 'student' || me.role === 'parent')) kids.push(line('', 'Rate not set — the admin will confirm the price.', 'req-est'));
+    if (s.status === 'change_requested' && s.proposedStart) {
+      kids.push(R.createElement('div', { key: 'prop', className: 'req-proposal', style: { fontSize: '13px', padding: '6px 10px', background: '#fdf3dc', border: '1px solid #8a5a00', color: '#5c3d00' } },
+        R.createElement('div', { style: { fontWeight: 600 } }, tutor + ' proposed ' + span(s.proposedStart, s.proposedEnd)),
+        s.changeNote ? R.createElement('div', null, '“' + s.changeNote + '”') : null));
+    } else if (s.status === 'requested' && s.changeNote && !o.compact) {
+      kids.push(line(booker + ' can’t do the time you proposed:', '“' + s.changeNote + '”'));
+    }
+
+    const acts = [];
+    if (tutorSide) {
+      if (s.status === 'requested') {
+        acts.push(btn('Accept', run('accept'), 'btn-primary', 'req-accept'), btn('Propose change', () => setU({ mode: 'propose', date: db.localDate(s.start), time: this.hhmmOf(s.start), minutes: String(mins(s.start, s.end)), note: '' }), '', 'req-propose'),
+          btn('Decline', () => setU({ mode: 'decline', note: '' }), '', 'req-decline'));
+      } else {
+        kids.push(line('', 'Waiting for ' + booker + ' to answer the new time.'));
+        acts.push(btn('Propose a different time', () => setU({ mode: 'propose', date: db.localDate(s.proposedStart || s.start), time: this.hhmmOf(s.proposedStart || s.start), minutes: String(mins(s.start, s.end)), note: '' }), '', 'req-propose'),
+          btn('Decline', () => setU({ mode: 'decline', note: '' }), '', 'req-decline'));
+      }
+    } else if (s.status === 'requested') {
+      kids.push(line('', 'Waiting for ' + tutor + ' to answer.'));
+      acts.push(btn('Cancel request', run('cancel'), '', 'req-cancel'));
+    } else {
+      acts.push(btn('Accept new time', run('acceptProposal'), 'btn-primary', 'req-accept-prop'),
+        btn('Decline', () => setU({ mode: 'declineProp', note: '' }), '', 'req-decline-prop'), btn('Cancel request', run('cancel'), '', 'req-cancel'));
+    }
+    if (expires && !o.compact) kids.push(line('', expires, 'req-expiry'));
+
+    let form = null;
+    if (cur.mode === 'propose') {
+      const times = [];
+      for (let m = C.BOOK_FIRST_MIN; m < C.BOOK_LAST_MIN; m += 30) times.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+      const lengths = Array.from(new Set([30, 45, 60, 90, 120, mins(s.start, s.end)])).sort((a, b) => a - b);
+      const at = cur.date && cur.time ? db.atLocal(cur.date, cur.time) : null;
+      form = R.createElement('div', { className: 'req-form', style: { display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px solid var(--color-neutral-300)', paddingTop: '8px' } },
+        R.createElement('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+          field('Date', R.createElement('input', { type: 'date', className: 'input req-date', value: cur.date || '', min: this.todayLocal(), onChange: (e) => setU({ date: e.target.value }) })),
+          field('Start', R.createElement('select', { className: 'input req-time', value: cur.time || '', onChange: (e) => setU({ time: e.target.value }) },
+            times.map((t) => R.createElement('option', { key: t, value: t }, this.fmtClock(db.atLocal('2000-01-03', t)))))),
+          field('Length', R.createElement('select', { className: 'input req-len', value: cur.minutes || '60', onChange: (e) => setU({ minutes: e.target.value }) },
+            lengths.map((n) => R.createElement('option', { key: n, value: String(n) }, n + ' min'))))),
+        field('Note (optional)', R.createElement('input', { className: 'input req-note', maxLength: 500, value: cur.note || '', placeholder: 'e.g. I’m away Tuesday; does Thursday work?', onChange: (e) => setU({ note: e.target.value }) })),
+        R.createElement('div', { style: { display: 'flex', gap: '6px' } },
+          btn('Send proposal', at ? run('propose', { start: at, end: at + Number(cur.minutes || 60) * 60000, note: cur.note }) : () => setU({ err: 'Pick a date and time.' }), 'btn-primary', 'req-send'),
+          btn('Back', () => setU({ mode: '', err: '' }))));
+    } else if (cur.mode === 'decline' || cur.mode === 'declineProp') {
+      const forTutor = cur.mode === 'decline';
+      form = R.createElement('div', { className: 'req-form', style: { display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px solid var(--color-neutral-300)', paddingTop: '8px' } },
+        field(forTutor ? 'Reason (sent to ' + booker + ')' : 'Why not? (optional, sent to ' + tutor + ')', R.createElement('input', {
+          className: 'input req-note', maxLength: 500, value: cur.note || '', onChange: (e) => setU({ note: e.target.value }),
+          placeholder: forTutor ? 'e.g. I’m away that week' : 'e.g. Thursdays don’t work for us'
+        })),
+        R.createElement('div', { style: { display: 'flex', gap: '6px' } },
+          btn(forTutor ? 'Decline request' : 'Decline new time', run(forTutor ? 'decline' : 'declineProposal', { note: cur.note }), 'btn-primary', 'req-send'),
+          btn('Back', () => setU({ mode: '', err: '' }))));
+    }
+    return R.createElement('div', { className: 'req-panel', 'data-request': s.id, style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+      kids.filter(Boolean).map((k, i) => R.cloneElement(k, { key: 'k' + i })),
+      cur.mode ? null : R.createElement('div', { className: 'req-acts', style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } }, acts.map((a, i) => R.cloneElement(a, { key: 'a' + i }))),
+      form,
+      cur.err ? R.createElement('p', { className: 'req-err', style: { margin: 0, fontSize: '13px', color: '#8c1d18', borderLeft: '2px solid #8c1d18', paddingLeft: '10px' } }, cur.err) : null);
+  }
+
+  hhmmOf(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+  loadBooking(tuteeId) {
+    if (this._bookLoading === tuteeId) return;
+    this._bookLoading = tuteeId;
+    const set = (patch) => { const b = this.state.book; if (b.for === tuteeId) this.setState({ book: Object.assign({}, this.state.book, patch) }); };
+    this.setState({ book: Object.assign({}, this.state.book, { for: tuteeId, opts: null, loading: true, err: '', sel: null, pick: null }) }, () => {
+      window.db.booking.options(tuteeId).then(
+        (o) => { this._bookLoading = null; const b = this.state.book; set({ loading: false, opts: o, tutorId: o && o.tutors.some((t) => t.id === b.tutorId) ? b.tutorId : (o && o.tutors[0] ? o.tutors[0].id : '') }); },
+        (err) => { this._bookLoading = null; set({ loading: false, err: (err && err.message) || 'Could not load the booking calendar.' }); }
+      );
+    });
+  }
+
+  // The Book screen: tutor, Zoom or in person, a week of half-hour slots, the
+  // confirm sheet, and the family's requests underneath.
+  renderBooking(me, tuteeId, tuteeName) {
+    const R = React, db = window.db, C = Component, B = this.state.book;
+    if (!tuteeId) return R.createElement('p', { style: { fontSize: '14px', opacity: 0.7 } }, 'No children are linked to your account yet.');
+    if (B.for !== tuteeId && this._bookLoading !== tuteeId) Promise.resolve().then(() => this.loadBooking(tuteeId));
+    const setB = (patch) => this.setState({ book: Object.assign({}, this.state.book, patch) });
+    const forKid = me.role === 'parent';
+    const card = (kids, cls, title) => R.createElement('div', { className: 'card blueprint ' + (cls || ''), style: { marginBottom: '16px' } },
+      ['tl', 'tr', 'bl', 'br'].map((c) => R.createElement('i', { key: c, className: 'corner ' + c })),
+      title ? R.createElement('div', { className: 'card-kicker' }, title) : null, kids);
+    const out = [];
+    const O = B.for === tuteeId ? B.opts : null;
+    const T = O ? O.tutors.find((t) => t.id === B.tutorId) || O.tutors[0] : null;
+
+    if (B.for === tuteeId && B.loading) out.push(R.createElement('p', { key: 'ld', style: { fontSize: '14px', opacity: 0.65 } }, 'Loading available times…'));
+    else if (B.err) out.push(R.createElement('p', { key: 'er', className: 'book-err', style: { color: '#8c1d18' } }, B.err));
+    else if (O && !T) out.push(R.createElement('p', { key: 'nt' }, (forKid ? tuteeName + ' has' : 'You have') + ' no tutor to book with yet.'));
+    else if (B.for === tuteeId && !O && !B.loading) out.push(R.createElement('p', { key: 'no' }, 'Booking isn’t available for ' + (forKid ? tuteeName : 'you') + '. Ask the coordinator.'));
+
+    if (T) {
+      const now = Date.now(), DAY = 86400000;
+      const earliest = now + T.minNoticeHours * 3600000, latest = now + T.maxDaysAhead * DAY;
+      const durs = T.durations.length ? T.durations : [60];
+      const today = this.todayLocal();
+      const firstWeek = this.calWeekStart(db.localDate(earliest));
+      const lastWeek = this.calWeekStart(db.localDate(latest));
+      const week = B.week && B.week >= firstWeek && B.week <= lastWeek ? B.week : firstWeek;
+      const days = [0, 1, 2, 3, 4, 5, 6].map((i) => db.localDate(db.atLocal(week, '12:00', i)));
+      const hasAvail = T.availability.length > 0;
+      const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+      const hh = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+      const cellState = (iso, m) => {
+        const a = db.atLocal(iso, hh(m)), b = a + 30 * 60000;
+        if (a < earliest || a > latest) return 'blocked';
+        if (T.busy.some((x) => x.start < b && x.end > a)) return 'busy';
+        if (hasAvail) {
+          const wd = new Date(db.atLocal(iso, '12:00')).getDay();
+          if (!T.availability.some((x) => x.weekday === wd && toMin(x.start) <= m && toMin(x.end) >= m + 30)) return 'off';
+        }
+        return 'open';
+      };
+      const fits = (iso, m, len) => m + len <= C.BOOK_LAST_MIN && Array.from({ length: len / 30 }, (_, i) => cellState(iso, m + i * 30)).every((x) => x === 'open');
+      const price = (len) => (O.hourlyCents == null ? null : db.booking.estimate(O.hourlyCents, len));
+      const priceText = (len) => (O.hourlyCents == null ? 'Rate not set — the admin will confirm' : 'Estimated: ' + C.money(price(len)) + ' for ' + len + ' min');
+      const sel = B.sel && B.sel.tutorId === T.id ? B.sel : null;
+      const choose = (iso, m, len) => setB({ sel: { tutorId: T.id, iso: iso, min: m, len: len }, pick: null, msg: '', sendErr: '' });
+
+      if (!T.bookable) {
+        out.push(card(R.createElement('p', { style: { margin: '8px 0 0' } }, T.name + ' isn’t taking bookings right now.'), 'book-closed'));
+      } else {
+        // Tutor and mode.
+        out.push(card(R.createElement('div', { style: { display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: '8px' } },
+          O.tutors.length > 1 ? R.createElement('label', { className: 'field', style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, R.createElement('span', { style: { fontSize: '12px', opacity: 0.7 } }, 'Tutor'),
+            R.createElement('select', { className: 'input book-tutor', value: T.id, onChange: (e) => setB({ tutorId: e.target.value, sel: null, pick: null }) }, O.tutors.map((t) => R.createElement('option', { key: t.id, value: t.id }, t.name))))
+            : R.createElement('div', null, R.createElement('div', { style: { fontSize: '12px', opacity: 0.7 } }, 'Tutor'), R.createElement('div', { style: { fontWeight: 600 } }, T.name)),
+          R.createElement('div', { className: 'seg book-mode', role: 'radiogroup', 'aria-label': 'Where' },
+            [['zoom', 'Zoom'], ['in_person', 'In person']].map(([k, label]) => R.createElement('label', { key: k, className: 'seg-opt' },
+              R.createElement('input', { type: 'radio', name: 'book-mode', checked: (B.mode || 'zoom') === k, onChange: () => setB({ mode: k }) }), label))),
+          (B.mode || 'zoom') === 'in_person' ? R.createElement('label', { className: 'field', style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 220px' } },
+            R.createElement('span', { style: { fontSize: '12px', opacity: 0.7 } }, 'Where would you like to meet?'),
+            R.createElement('input', { className: 'input book-loc', maxLength: 200, value: B.location || '', placeholder: 'e.g. Main library, 2nd floor', onChange: (e) => setB({ location: e.target.value }) }))
+            : R.createElement('div', { style: { fontSize: '12px', opacity: 0.65, flex: '1 1 220px' } }, 'The tutor’s Zoom link is added once they accept.')),
+          'book-setup', 'Book with'));
+
+        // Week grid.
+        const drag = B.drag;
+        const inDrag = (iso, m) => drag && drag.iso === iso && m >= Math.min(drag.a, drag.b) && m <= Math.max(drag.a, drag.b);
+        const inSel = (iso, m) => sel && sel.iso === iso && m >= sel.min && m < sel.min + sel.len;
+        const finishDrag = (isoAt, mAt) => {
+          const d0 = this.state.book.drag;
+          if (!d0) return;
+          const d = isoAt === d0.iso && mAt != null && (cellState(isoAt, mAt) === 'open' || mAt < d0.a) ? Object.assign({}, d0, { b: mAt }) : d0;
+          const a = Math.min(d.a, d.b), raw = Math.abs(d.b - d.a) + 30;
+          if (raw <= 30) { setB({ drag: null, pick: { iso: d.iso, min: a }, sel: null }); return; }
+          const len = durs.filter((x) => x <= raw).pop() || durs[0];
+          if (fits(d.iso, a, len)) setB({ drag: null, pick: null, sel: { tutorId: T.id, iso: d.iso, min: a, len: len }, msg: '', sendErr: '' });
+          else setB({ drag: null, pick: { iso: d.iso, min: a } });
+        };
+        const rows = [];
+        for (let m = C.BOOK_FIRST_MIN; m < C.BOOK_LAST_MIN; m += 30) {
+          rows.push(R.createElement('div', { key: 'g' + m, className: 'book-time' }, m % 60 === 0 ? this.fmtClock(db.atLocal('2000-01-03', hh(m))).replace(':00', '') : ''));
+          days.forEach((iso) => {
+            const stt = cellState(iso, m);
+            const cls = 'book-cell book-' + stt + (inSel(iso, m) ? ' book-sel' : '') + (inDrag(iso, m) ? ' book-drag' : '') + (B.pick && B.pick.iso === iso && B.pick.min === m ? ' book-pick' : '');
+            const at = db.atLocal(iso, hh(m));
+            const open = stt === 'open';
+            rows.push(R.createElement('div', {
+              key: iso + m, className: cls, 'data-slot': iso + 'T' + hh(m), role: open ? 'button' : undefined, 'aria-label': open ? this.fmtClock(at) + ' ' + iso : undefined,
+              title: open ? this.fmtClock(at) + ' · ' + priceText(durs[0]) : stt === 'busy' ? 'Taken' : stt === 'off' ? 'Outside ' + T.name + '’s hours' : 'Not bookable',
+              onMouseDown: open ? (e) => { e.preventDefault(); setB({ drag: { iso: iso, a: m, b: m } }); } : undefined,
+              onMouseEnter: () => {
+                const d = this.state.book.drag;
+                if (d && d.iso === iso && (open || m < d.a)) setB({ drag: Object.assign({}, d, { b: m }), hover: { iso: iso, min: m } });
+                else if (!d && (!this.state.book.hover || this.state.book.hover.iso !== iso || this.state.book.hover.min !== m)) setB({ hover: open ? { iso: iso, min: m } : null });
+              },
+              onMouseUp: () => finishDrag(iso, m)
+            }));
+          });
+        }
+        const H = B.hover;
+        const hoverText = H ? new Date(db.atLocal(H.iso, hh(H.min))).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + this.fmtClock(db.atLocal(H.iso, hh(H.min))) + ' · ' +
+          (drag ? (Math.abs(drag.b - drag.a) + 30) + ' min selected' : priceText(durs[0])) : '';
+        const head = [R.createElement('div', { key: 'h' })].concat(days.map((iso) => {
+          const d = new Date(db.atLocal(iso, '12:00'));
+          return R.createElement('div', { key: 'h' + iso, className: 'book-day' + (iso === today ? ' book-today' : '') }, d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + d.getDate());
+        }));
+        const wkLabel = new Date(db.atLocal(days[0], '12:00')).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' – ' +
+          new Date(db.atLocal(days[6], '12:00')).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const shift = (n) => setB({ week: db.localDate(db.atLocal(week, '12:00', 7 * n)), pick: null });
+        out.push(card([
+          R.createElement('div', { key: 'nav', style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', margin: '6px 0 8px' } },
+            R.createElement('button', { type: 'button', className: 'btn btn-ghost book-prev', disabled: week <= firstWeek, onClick: () => shift(-1), style: { padding: '2px 10px' } }, '‹'),
+            R.createElement('span', { style: { fontWeight: 600, minWidth: '140px', textAlign: 'center' } }, wkLabel),
+            R.createElement('button', { type: 'button', className: 'btn btn-ghost book-next', disabled: week >= lastWeek, onClick: () => shift(1), style: { padding: '2px 10px' } }, '›'),
+            R.createElement('span', { style: { flex: 1 } }),
+            R.createElement('span', { className: 'book-hover', 'aria-live': 'polite', style: { fontSize: '13px', opacity: 0.8 } }, hoverText || 'Drag across free time, or tap a start time.')),
+          R.createElement('div', { key: 'legend', className: 'book-legend' },
+            R.createElement('span', null, R.createElement('i', { className: 'book-cell book-open' }), hasAvail ? 'Available' : 'Free'),
+            R.createElement('span', null, R.createElement('i', { className: 'book-cell book-busy' }), 'Taken'),
+            R.createElement('span', null, R.createElement('i', { className: 'book-cell book-blocked' }), 'Too soon or too far ahead'),
+            R.createElement('span', null, 'Lengths: ' + durs.map((x) => x + ' min').join(', '))),
+          R.createElement('div', { key: 'grid', style: { overflowX: 'auto' }, onMouseLeave: () => { if (this.state.book.drag) finishDrag(); else if (this.state.book.hover) setB({ hover: null }); } },
+            R.createElement('div', { className: 'book-grid', role: 'grid', 'aria-label': 'Week of ' + wkLabel }, head.concat(rows)))
+        ], 'book-week', 'Pick a time'));
+
+        // Duration chips after a tap.
+        if (B.pick && !sel) {
+          const P = B.pick, at = db.atLocal(P.iso, hh(P.min));
+          out.push(card(R.createElement('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginTop: '8px' } },
+            R.createElement('span', { style: { fontSize: '14px' } }, new Date(at).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + ' at ' + this.fmtClock(at) + ' — how long?'),
+            durs.map((len) => {
+              const ok = fits(P.iso, P.min, len);
+              return R.createElement('button', {
+                key: len, type: 'button', className: 'btn ' + (ok ? 'btn-secondary' : 'btn-ghost') + ' book-chip', disabled: !ok,
+                title: ok ? priceText(len) : 'Doesn’t fit before the next taken slot', onClick: () => choose(P.iso, P.min, len)
+              }, len + ' min' + (ok && price(len) != null ? ' · ' + C.money(price(len)) : ''));
+            })), 'book-pickcard'));
+        }
+
+        // Confirm sheet.
+        if (sel) {
+          const a = db.atLocal(sel.iso, hh(sel.min)), b = a + sel.len * 60000;
+          const mode = B.mode || 'zoom';
+          const send = () => {
+            if (this.state.book.sending) return;
+            if (mode === 'in_person' && !(B.location || '').trim()) { setB({ sendErr: 'Say where you would like to meet.' }); return; }
+            setB({ sending: true, sendErr: '' });
+            db.booking.request({ tutorId: T.id, tuteeId: tuteeId, start: a, end: b, mode: mode, location: B.location, note: B.note }).then(
+              () => { setB({ sending: false, sel: null, note: '', msg: 'Request sent to ' + T.name + '. ' + 'You\u2019ll get an email when they answer.' }); this._bookLoading = null; this.loadBooking(tuteeId); },
+              (err) => setB({ sending: false, sendErr: (err && err.message) || 'The request did not go through.' })
+            );
+          };
+          out.push(card([
+            R.createElement('div', { key: 't', className: 'card-title', style: { margin: '6px 0' } }, new Date(a).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + ', ' + this.fmtClock(a) + '–' + this.fmtClock(b)),
+            R.createElement('div', { key: 'f', style: { fontSize: '14px', lineHeight: 1.7 } },
+              (forKid ? tuteeName + ' with ' : 'With ') + T.name + ' · ' + sel.len + ' min · ' + (mode === 'in_person' ? 'In person' + ((B.location || '').trim() ? ': ' + B.location.trim() : '') : 'Zoom')),
+            R.createElement('div', { key: 'p', className: 'book-est', style: { fontSize: '14px', fontWeight: 600, margin: '4px 0 10px' } }, priceText(sel.len)),
+            R.createElement('label', { key: 'n', className: 'field', style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+              R.createElement('span', { style: { fontSize: '12px', opacity: 0.7 } }, 'Note for ' + T.name + ' (optional)'),
+              R.createElement('textarea', { className: 'input book-note', rows: 2, maxLength: 1000, value: B.note || '', placeholder: 'What would you like to work on?', onChange: (e) => setB({ note: e.target.value }) })),
+            B.sendErr ? R.createElement('p', { key: 'e', className: 'book-senderr', style: { color: '#8c1d18', fontSize: '13px', margin: '8px 0 0' } }, B.sendErr) : null,
+            R.createElement('div', { key: 'b', style: { display: 'flex', gap: '8px', marginTop: '10px' } },
+              R.createElement('button', { type: 'button', className: 'btn btn-primary book-send', disabled: !!B.sending, onClick: send }, B.sending ? 'Sending…' : 'Request session'),
+              R.createElement('button', { type: 'button', className: 'btn btn-ghost', onClick: () => setB({ sel: null, sendErr: '' }) }, 'Change time')),
+            R.createElement('p', { key: 'x', style: { fontSize: '12px', opacity: 0.6, margin: '8px 0 0' } }, T.name + ' has 48 hours to answer. Nothing is booked until they accept.')
+          ], 'book-confirm', 'Confirm your request'));
+        }
+      }
+    }
+    if (B.msg) out.push(R.createElement('p', { key: 'msg', className: 'book-msg', style: { color: '#155d33', fontSize: '14px', margin: '0 0 16px' } }, B.msg));
+
+    // My requests.
+    const nowMs = Date.now();
+    const mine = db.getSessions({}).filter((s) => s.tuteeId === tuteeId && s.requestedBy &&
+      (db.booking.isPending(s) || (s.status === 'scheduled' && s.end > nowMs) || (s.status === 'cancelled' && s.start > nowMs - 7 * 86400000)))
+      .sort((a, b) => (db.booking.isPending(b) - db.booking.isPending(a)) || a.start - b.start);
+    const SST = C.SESSION_STATUS;
+    const label = (s) => s.status === 'scheduled' ? 'Confirmed' : s.status === 'cancelled' ? (s.changeNote === 'expired' ? 'Expired' : 'Not booked') : SST[s.status].label;
+    out.push(card(mine.length ? mine.map((s) => {
+      const stt = SST[s.status] || SST.scheduled;
+      return R.createElement('div', { key: s.id, className: 'book-req', 'data-request': s.id, style: { borderTop: '1px solid var(--color-neutral-300)', padding: '10px 0', display: 'flex', flexDirection: 'column', gap: '6px' } },
+        R.createElement('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+          R.createElement('span', { className: 'tag book-req-status', style: { background: stt.bg, color: stt.fg, border: '1px solid ' + stt.edge } }, label(s)),
+          R.createElement('span', { style: { fontWeight: 600 } }, new Date(s.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + this.fmtSpan(s)),
+          R.createElement('span', { style: { fontSize: '13px', opacity: 0.7 } }, (db.getUser(s.tutorId) || {}).name || ''),
+          R.createElement('span', { style: { flex: 1 } }),
+          s.estimatedCents != null ? R.createElement('span', { className: 'book-req-est', style: { fontSize: '13px' } }, 'Est. ' + C.money(s.estimatedCents)) : R.createElement('span', { style: { fontSize: '12px', opacity: 0.6 } }, 'Rate not set')),
+        db.booking.isPending(s) ? this.renderRequestPanel(s, me, { compact: true })
+          : s.status === 'cancelled' && s.changeNote && s.changeNote !== 'expired' ? R.createElement('div', { style: { fontSize: '13px', opacity: 0.8 } }, '“' + s.changeNote + '”') : null);
+    }) : R.createElement('p', { style: { fontSize: '13px', opacity: 0.65, margin: '8px 0 0' } }, 'No requests yet.'), 'book-mine', forKid ? tuteeName + '’s requests' : 'My requests'));
+    return R.createElement('div', { className: 'book' }, out);
+  }
+
+  // Admin: a tutor's weekly hours as a grid. Drag across cells to paint them
+  // available or not; each weekday saves as its merged blocks.
+  renderAvailEditor(tutorId) {
+    const R = React, db = window.db, C = Component;
+    const blocks = db.getAvailability(tutorId);
+    const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    const hh = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const on = (wd, m) => blocks.some((b) => b.weekday === wd && toMin(b.start) <= m && toMin(b.end) >= m + 30);
+    const P = this.state.availPaint && this.state.availPaint.tutorId === tutorId ? this.state.availPaint : null;
+    const painted = (wd, m) => P && P.wd === wd && m >= Math.min(P.a, P.b) && m <= Math.max(P.a, P.b) ? P.value : on(wd, m);
+    // The cell under the pointer is passed in: the last mouseenter's update
+    // may not have landed by the time mouseup runs.
+    const commit = (wdAt, mAt) => {
+      const p0 = this.state.availPaint;
+      if (!p0) return;
+      const p = wdAt === p0.wd && mAt != null ? Object.assign({}, p0, { b: mAt }) : p0;
+      this.setState({ availPaint: null });
+      const cells = [];
+      for (let m = C.BOOK_FIRST_MIN; m < C.BOOK_LAST_MIN; m += 30) cells.push([m, m >= Math.min(p.a, p.b) && m <= Math.max(p.a, p.b) ? p.value : on(p.wd, m)]);
+      const next = [];
+      let from = null;
+      cells.concat([[C.BOOK_LAST_MIN, false]]).forEach(([m, v]) => { if (v && from == null) from = m; if (!v && from != null) { next.push([from, m]); from = null; } });
+      // Hours outside the grid's 7am–10pm are left as they were.
+      const keep = blocks.filter((b) => b.weekday === p.wd && (toMin(b.end) <= C.BOOK_FIRST_MIN || toMin(b.start) >= C.BOOK_LAST_MIN));
+      const old = blocks.filter((b) => b.weekday === p.wd && keep.indexOf(b) < 0);
+      Promise.all(old.map((b) => db.removeAvailability(b.id)))
+        .then(() => Promise.all(next.map(([a, b]) => db.addAvailability({ tutorId: tutorId, weekday: p.wd, start: hh(a), end: hh(b) }))))
+        .catch((err) => this.setState({ flash: (err && err.message) || 'Availability did not save.' }));
+    };
+    const cells = [R.createElement('div', { key: 'c' })].concat([0, 1, 2, 3, 4, 5, 6].map((wd) => R.createElement('div', { key: 'd' + wd, className: 'book-day' }, C.WEEKDAYS[wd].slice(0, 3))));
+    for (let m = C.BOOK_FIRST_MIN; m < C.BOOK_LAST_MIN; m += 30) {
+      cells.push(R.createElement('div', { key: 't' + m, className: 'book-time' }, m % 60 === 0 ? this.fmtClock(db.atLocal('2000-01-03', hh(m))).replace(':00', '') : ''));
+      for (let wd = 0; wd < 7; wd++) {
+        const v = painted(wd, m);
+        cells.push(R.createElement('div', {
+          key: wd + '-' + m, className: 'book-cell av-cell ' + (v ? 'book-open' : 'book-off'), 'data-av': wd + '-' + hh(m),
+          onMouseDown: (e) => { e.preventDefault(); this.setState({ availPaint: { tutorId: tutorId, wd: wd, a: m, b: m, value: !on(wd, m) } }); },
+          onMouseEnter: () => { const p = this.state.availPaint; if (p && p.wd === wd) this.setState({ availPaint: Object.assign({}, p, { b: m }) }); },
+          onMouseUp: () => commit(wd, m)
+        }));
+      }
+    }
+    return R.createElement('div', { className: 'av-editor', onMouseLeave: () => commit() },
+      R.createElement('div', { style: { fontSize: '12px', opacity: 0.7, margin: '4px 0 6px' } }, 'Drag down a day to mark hours available (green) or not. Saves as you go.'),
+      R.createElement('div', { style: { overflowX: 'auto', maxHeight: '360px', overflowY: 'auto' } }, R.createElement('div', { className: 'book-grid av-grid' }, cells)));
+  }
+
+  // Admin: every open booking request, answered on the tutor's behalf.
+  renderAdminRequests(me, list, openPop) {
+    const R = React, db = window.db, C = Component;
+    const name = (id) => (db.getUser(id) || {}).name || '\u2014';
+    if (!list.length) return R.createElement('p', { className: 'req-none', style: { fontSize: '14px', opacity: 0.65 } }, 'No open booking requests.');
+    return R.createElement('div', { className: 'admin-reqs', style: { display: 'flex', flexDirection: 'column', gap: '12px' } }, list.map((s) => {
+      const st = C.SESSION_STATUS[s.status];
+      return R.createElement('div', { key: s.id, className: 'card blueprint admin-req', 'data-request': s.id, style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+        ['tl', 'tr', 'bl', 'br'].map((c) => R.createElement('i', { key: c, className: 'corner ' + c })),
+        R.createElement('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+          R.createElement('span', { className: 'tag', style: { background: st.bg, color: st.fg, border: '1px dashed ' + st.edge } }, st.label),
+          R.createElement('a', { href: '#', style: { fontWeight: 600 }, onClick: (e) => { e.preventDefault(); openPop(s.id); } },
+            name(s.tuteeId) + ' with ' + name(s.tutorId)),
+          R.createElement('span', { style: { fontSize: '13px', opacity: 0.75 } },
+            new Date(s.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + this.fmtSpan(s))),
+        this.renderRequestPanel(s, me));
+    }));
+  }
+
+  // Admin: a tutor's booking rules, in the Edit tutor dialog. Saved on its
+  // own button; the availability grid saves as it is painted.
+  renderBookingSettings(tutorId) {
+    const R = React, db = window.db;
+    const cur = db.booking.settingsOf(tutorId);
+    const E = this.state.bookCfg && this.state.bookCfg.tutorId === tutorId ? this.state.bookCfg
+      : { tutorId: tutorId, bookable: cur.bookable, minNoticeHours: String(cur.minNoticeHours), maxDaysAhead: String(cur.maxDaysAhead), durations: cur.durations.slice() };
+    const set = (patch) => this.setState({ bookCfg: Object.assign({}, E, { msg: '', err: '' }, patch) });
+    const num = (label, key, cls) => R.createElement('label', { className: 'field', style: { display: 'flex', flexDirection: 'column', gap: '2px', flex: '1 1 120px', fontSize: '12px' } },
+      R.createElement('span', { style: { opacity: 0.7 } }, label),
+      R.createElement('input', { className: 'input ' + cls, type: 'number', min: 0, value: E[key], onChange: (e) => set({ [key]: e.target.value }) }));
+    const save = () => {
+      if (E.busy) return;
+      this.setState({ bookCfg: Object.assign({}, E, { busy: true, err: '', msg: '' }) });
+      db.booking.saveSettings(tutorId, { bookable: E.bookable, minNoticeHours: E.minNoticeHours, maxDaysAhead: E.maxDaysAhead, durations: E.durations }).then(
+        () => this.setState({ bookCfg: null, flash: 'Booking settings saved.' }),
+        (err) => this.setState({ bookCfg: Object.assign({}, this.state.bookCfg, { busy: false, err: (err && err.message) || 'Did not save.' }) })
+      );
+    };
+    return R.createElement('div', { className: 'ue-booking', style: { display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--color-neutral-300)', paddingTop: '10px' } },
+      R.createElement('div', { className: 'card-kicker' }, 'Booking'),
+      R.createElement('label', { className: 'radio', style: { display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' } },
+        R.createElement('input', { type: 'checkbox', className: 'bk-bookable', checked: !!E.bookable, onChange: (e) => set({ bookable: e.target.checked }) }),
+        R.createElement('span', { className: 'dot' }), R.createElement('span', null, 'Tutees and parents can request sessions')),
+      R.createElement('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        num('Minimum notice (hours)', 'minNoticeHours', 'bk-notice'), num('Furthest ahead (days)', 'maxDaysAhead', 'bk-max')),
+      R.createElement('div', { style: { fontSize: '12px', opacity: 0.7 } }, 'Session lengths'),
+      R.createElement('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } }, [30, 45, 60, 90, 120].map((n) => {
+        const on = E.durations.indexOf(n) >= 0;
+        return R.createElement('button', {
+          key: n, type: 'button', className: 'btn ' + (on ? 'btn-secondary' : 'btn-ghost') + ' bk-dur', 'aria-pressed': on ? 'true' : 'false',
+          style: { padding: '2px 10px', fontSize: '12px' },
+          onClick: () => set({ durations: on ? E.durations.filter((x) => x !== n) : E.durations.concat([n]).sort((a, b) => a - b) })
+        }, n + ' min');
+      })),
+      E.err ? R.createElement('p', { style: { margin: 0, fontSize: '13px', color: '#8c1d18' } }, E.err) : null,
+      R.createElement('div', null, R.createElement('button', { type: 'button', className: 'btn btn-secondary bk-save', disabled: !!E.busy, onClick: save, style: { padding: '3px 12px', fontSize: '13px' } }, E.busy ? 'Saving\u2026' : 'Save booking settings')),
+      R.createElement('div', { style: { fontSize: '12px', opacity: 0.7, marginTop: '4px' } }, 'Weekly availability'),
+      this.renderAvailEditor(tutorId));
+  }
+
   renderSidebar(me, links, active, go, roleLabel, onEditName, onNotifications) {
     const R = React, collapsed = this.state.sbCollapsed;
     const items = links.map((l) => {
@@ -3644,11 +4331,18 @@ class Component extends DCLogic {
     completed: { label: 'Completed', bg: '#e2f3e8', edge: '#1f7a44', fg: '#155d33' },
     cancelled: { label: 'Cancelled', bg: '#ededee', edge: '#8a8a8d', fg: '#6b6b6e' },
     no_show:   { label: 'No-show',   bg: '#fbe5e3', edge: '#b3261e', fg: '#8c1d18' },
-    needs_reschedule: { label: 'Needs new time', bg: '#fdf3dc', edge: '#8a5a00', fg: '#5c3d00' }
+    needs_reschedule: { label: 'Needs new time', bg: '#fdf3dc', edge: '#8a5a00', fg: '#5c3d00' },
+    // 018: not booked yet. Hatched on the calendar.
+    requested: { label: 'Requested', bg: '#f1eafa', edge: '#6b3fa0', fg: '#4a2a73', hatch: true },
+    change_requested: { label: 'New time proposed', bg: '#fdf3dc', edge: '#8a5a00', fg: '#5c3d00', hatch: true }
   };
   static HOME_TZ = 'America/Los_Angeles';
+  // The screens a parent can reach (017, and Book from 018).
+  static PARENT_ROUTES = { home: true, calendar: true, progress: true, psessions: true, book: true };
+  // Session notes from before this date stay hidden from parents (017).
+  static PARENT_LOGS_FROM = '2026-09-23';
   // Buttons that write, by their label. View as greys these out.
-  static VIEW_AS_WRITE = /^(save|submit|check answer|confirm|create|delete|remove|unassign|assign\b|assign this|send|resend|reset pin|reactivate|deactivate|mark |mark$|completed$|no-show|cancel session|cancel this|can.t make it|need to reschedule|add to error log|add problem|add block|attach image|discard|undo|unflag|run now|schedule|import|upload|finish setup|copy setup|log session|finish log|edit log|save link)/i;
+  static VIEW_AS_WRITE = /^(save|submit|check answer|confirm|create|delete|remove|unassign|assign\b|assign this|send|resend|reset pin|reactivate|deactivate|mark |mark$|completed$|no-show|cancel session|cancel this|can.t make it|need to reschedule|add to error log|add problem|add block|attach image|discard|undo|unflag|run now|schedule|import|upload|finish setup|copy setup|log session|finish log|edit log|save link|accept|decline|propose|send proposal|cancel request|request session)/i;
   static RSVP_STYLE = {
     ACCEPTED:  { label: 'Accepted', style: 'border:1px solid #1f7a44;color:#155d33;background:#e2f3e8' },
     TENTATIVE: { label: 'Maybe',    style: 'border:1px solid #8a5a00;color:#5c3d00;background:#fdf3dc' },
@@ -4063,7 +4757,8 @@ class Component extends DCLogic {
     const eventStyle = (s, extra) => {
       const st = ST[s.status] || ST.scheduled;
       return Object.assign({
-        background: st.bg, color: st.fg, borderLeft: '4px solid ' + (g.edgeOf(s) || st.edge),
+        background: st.hatch ? 'repeating-linear-gradient(135deg, ' + st.bg + ' 0 7px, color-mix(in srgb, ' + st.bg + ' 40%, #fff) 7px 12px)' : st.bg,
+        color: st.fg, borderLeft: '4px ' + (st.hatch ? 'dashed ' : 'solid ') + (g.edgeOf(s) || st.edge),
         textDecoration: s.status === 'cancelled' ? 'line-through' : 'none',
         fontSize: '12px', lineHeight: '1.3', cursor: 'pointer', boxSizing: 'border-box', overflow: 'hidden'
       }, extra || {});
@@ -4169,9 +4864,9 @@ class Component extends DCLogic {
         const bottom = toPx(startMin + (s.end - s.start) / 60000);
         const L = lanes.get(s.id);
         return R.createElement('div', {
-          key: s.id, 'data-session': s.id,
-          draggable: g.canWrite ? 'true' : undefined,
-          onDragStart: g.canWrite ? (e) => {
+          key: s.id, 'data-session': s.id, className: ST[s.status] && ST[s.status].hatch ? 'cal-req' : undefined,
+          draggable: g.canWrite && !(ST[s.status] && ST[s.status].hatch) ? 'true' : undefined,
+          onDragStart: g.canWrite && !(ST[s.status] && ST[s.status].hatch) ? (e) => {
             this._calDrag = { id: s.id, grab: (e.clientY - e.currentTarget.getBoundingClientRect().top) / PX * 60 };
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', s.id);
@@ -4226,8 +4921,11 @@ class Component extends DCLogic {
   }
 
   renderVals() {
-    const st = this.state, db = window.db, route = st.route;
+    const st = this.state, db = window.db;
     const me = db ? db.me() : null;
+    // A parent has their own handful of screens; any other route (an old
+    // #log= link, a stale tab) lands on Home rather than a staff screen.
+    const route = me && me.role === 'parent' && !Component.PARENT_ROUTES[st.route.name] ? { name: 'home' } : st.route;
     const go = (name, extra) => () => this.setState({ route: Object.assign({ name: name }, extra || {}), problem: { choice: '', free: '' }, errAdd: this.blankErrAdd() });
     const goE = (name, extra) => (e) => { if (e && e.preventDefault) e.preventDefault(); go(name, extra)(); };
     const F = (sec, key) => (e) => this.setState({ [sec]: Object.assign({}, this.state[sec], { [key]: e.target.value }) });
@@ -4429,11 +5127,11 @@ class Component extends DCLogic {
     v.hasViewAs = !!VA;
     if (VA) {
       v.vaName = VA.user.name;
-      v.vaRole = VA.user.role === 'tutor' ? 'tutor' : 'tutee';
+      v.vaRole = VA.user.role === 'tutor' ? 'tutor' : VA.user.role === 'parent' ? 'parent' : 'tutee';
       const left = Math.max(0, Math.round((VA.exp - Date.now()) / 60000));
       v.vaLeft = left + ' min left';
       v.vaPeople = (VA.people || []).filter((p) => p.id !== VA.user.id)
-        .map((p) => ({ id: p.id, label: p.name + ' (' + (p.role === 'tutor' ? 'tutor' : 'tutee') + ')' }));
+        .map((p) => ({ id: p.id, label: p.name + ' (' + (p.role === 'tutor' ? 'tutor' : p.role === 'parent' ? 'parent' : 'tutee') + ')' }));
       v.onVaSwitch = (e) => { if (e.target.value) db.viewAs.switchTo(e.target.value); };
       v.vaExit = () => db.viewAs.exit();
     }
@@ -4447,17 +5145,17 @@ class Component extends DCLogic {
         db.viewAs.loadLog().catch((err) => setD({ logErr: (err && err.message) || 'The log could not be loaded. Has migration 016 been run?' }));
       }
       const q = String(D.query || '').trim().toLowerCase(), role = D.role || 'all';
-      const people = db.getUsers().filter((u) => u.active && (u.role === 'tutor' || u.role === 'student'))
+      const people = db.getUsers().filter((u) => u.active && (u.role === 'tutor' || u.role === 'student' || u.role === 'parent'))
         .filter((u) => role === 'all' || u.role === role)
         .filter((u) => !q || [u.name, u.email, u.username].some((x) => String(x || '').toLowerCase().indexOf(q) >= 0))
         .sort((a, b) => a.name.localeCompare(b.name));
       v.devQuery = D.query || ''; v.onDevQuery = (e) => setD({ query: e.target.value });
       v.devRole = role; v.onDevRole = (e) => setD({ role: e.target.value });
-      v.devRoleOpts = [['all', 'Everyone'], ['tutor', 'Tutors'], ['student', 'Tutees']].map(([id, label]) => ({ id: id, label: label }));
+      v.devRoleOpts = [['all', 'Everyone'], ['tutor', 'Tutors'], ['student', 'Tutees'], ['parent', 'Parents']].map(([id, label]) => ({ id: id, label: label }));
       v.devCountText = people.length + (people.length === 1 ? ' person' : ' people');
       v.devMsg = D.msg || D.logErr || ''; v.devHasMsg = !!v.devMsg;
       v.devPeople = people.map((u) => ({
-        name: u.name, role: u.role === 'tutor' ? 'Tutor' : 'Tutee', login: u.role === 'tutor' ? u.username || '\u2014' : u.email || '\u2014',
+        name: u.name, role: u.role === 'tutor' ? 'Tutor' : u.role === 'parent' ? 'Parent' : 'Tutee', login: u.role === 'tutor' ? u.username || '\u2014' : u.email || '\u2014',
         busy: D.busy === u.id,
         view: () => {
           setD({ busy: u.id, msg: '' });
@@ -4470,13 +5168,13 @@ class Component extends DCLogic {
       v.devLogEmptyText = 'Nobody has used View as yet.';
       v.devLog = log.map((g) => ({
         started: this.fmtStamp(g.startedAt), admin: g.adminName || 'Deleted account',
-        target: (g.targetName || 'Deleted account') + (g.targetRole ? ' (' + (g.targetRole === 'tutor' ? 'tutor' : 'tutee') + ')' : ''),
+        target: (g.targetName || 'Deleted account') + (g.targetRole ? ' (' + (g.targetRole === 'tutor' ? 'tutor' : g.targetRole === 'parent' ? 'parent' : 'tutee') + ')' : ''),
         ended: g.endedAt ? this.fmtStamp(g.endedAt) : g.expiresAt && g.expiresAt < Date.now() ? 'Expired ' + this.fmtStamp(g.expiresAt) : 'Active'
       }));
     }
 
     // ---- app shell ----
-    v.roleLabel = me.role === 'student' ? 'Student' : me.role === 'tutor' ? 'Tutor' : 'Admin';
+    v.roleLabel = me.role === 'student' ? 'Student' : me.role === 'parent' ? 'Parent' : me.role === 'tutor' ? 'Tutor' : 'Admin';
     // A tutor reaches session logs through a tutee on My Students rather than
     // through a tab of their own — there is nothing useful on such a tab that
     // is not already per-student.
@@ -4494,10 +5192,14 @@ class Component extends DCLogic {
     // reviews any tutee's work, which a tutor does from My Students.
     // Past sessions a tutor has not yet marked completed or no-show.
     const unmarked = me.role === 'tutor' ? db.collapseSessions(db.sessionsNeedingStatus(me.id)).length : 0;
-    const linkDefs = me.role === 'student' ? [['Home', 'home', 'home'], ['My Modules', 'dash', 'library'], ['Calendar', 'calendar', 'calendar'], ['Error Log', 'errorLog', 'errors']]
-      : me.role === 'tutor' ? [['Home', 'home', 'home'], ['My Students', 'students', 'students'], ['Calendar', 'calendar', 'calendar', unmarked], ['Module Library', 'library', 'library'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Error Logs', 'errorLogs', 'errors']]
-      : [['Users', 'users', 'users'], ['Calendar', 'calendar', 'calendar'], ['Modules', 'modules', 'modules'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Import', 'import', 'import'], ['Flagged', 'flagged', 'flag', flaggedNow], ['Session Logs', 'adminLogs', 'logs'], ['Finance', 'finance', 'finance', overdueNow], ['Error Logs', 'errorLogs', 'errors'], ['Development', 'dev', 'code']];
-    const activeOf = { dev: 'dev', home: 'home', calendar: 'calendar', dash: 'dash', students: 'students', profile: 'students', logs: 'students', library: 'library', assign: 'assign', results: 'results', users: 'users', modules: 'modules', editor: route.from === 'flagged' ? 'flagged' : 'modules', import: 'import', flagged: 'flagged', errorLog: 'errorLog', errorLogs: 'errorLogs', adminLogs: 'adminLogs', finance: 'finance' };
+    // Booking requests waiting on this tutor (018).
+    const asked = me.role === 'tutor' ? db.collapseSessions(db.booking.open((s) => s.tutorId === me.id && s.status === 'requested')).length
+      : me.role === 'admin' ? db.booking.open().length : 0;
+    const linkDefs = me.role === 'student' ? [['Home', 'home', 'home'], ['My Modules', 'dash', 'library'], ['Calendar', 'calendar', 'calendar'], ['Book a session', 'book', 'book'], ['Error Log', 'errorLog', 'errors']]
+      : me.role === 'parent' ? [['Home', 'home', 'home'], ['Calendar', 'calendar', 'calendar'], ['Book a session', 'book', 'book'], ['Progress', 'progress', 'results'], ['Sessions', 'psessions', 'logs']]
+      : me.role === 'tutor' ? [['Home', 'home', 'home'], ['My Students', 'students', 'students'], ['Calendar', 'calendar', 'calendar', unmarked + asked], ['Module Library', 'library', 'library'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Error Logs', 'errorLogs', 'errors']]
+      : [['Users', 'users', 'users'], ['Calendar', 'calendar', 'calendar', asked], ['Modules', 'modules', 'modules'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Import', 'import', 'import'], ['Flagged', 'flagged', 'flag', flaggedNow], ['Session Logs', 'adminLogs', 'logs'], ['Finance', 'finance', 'finance', overdueNow], ['Error Logs', 'errorLogs', 'errors'], ['Development', 'dev', 'code']];
+    const activeOf = { progress: 'progress', psessions: 'psessions', book: 'book', dev: 'dev', home: 'home', calendar: 'calendar', dash: 'dash', students: 'students', profile: 'students', logs: 'students', library: 'library', assign: 'assign', results: 'results', users: 'users', modules: 'modules', editor: route.from === 'flagged' ? 'flagged' : 'modules', import: 'import', flagged: 'flagged', errorLog: 'errorLog', errorLogs: 'errorLogs', adminLogs: 'adminLogs', finance: 'finance' };
     // Resolved up here because the nav needs to know where the viewer was
     // opened from; the screens below read the same object.
     const inViewer = route.name === 'module' || route.name === 'problem';
@@ -4513,12 +5215,25 @@ class Component extends DCLogic {
       activeTab,
       (name) => (name ? go(name)() : this.setState({ route: this.homeRoute(me.role) })),
       v.roleLabel,
-      me.role === 'tutor' ? () => this.setState({ nameEdit: { value: me.name, link: me.defaultMeetingLink || '', busy: false, err: '' } }) : null,
+      me.role === 'tutor' || me.role === 'parent' ? () => this.setState({ nameEdit: { value: me.name, link: me.defaultMeetingLink || '', busy: false, err: '' } }) : null,
       me.role !== 'admin' ? () => this.openNotif() : null);
 
     // Both viewer screens need a context; a route the caller may not see, or
     // one whose data has gone, shows nothing rather than half a screen.
     v.sHome = route.name === 'home' && me.role !== 'admin';
+    v.sProgress = route.name === 'progress' && me.role === 'parent';
+    v.sPSessions = route.name === 'psessions' && me.role === 'parent';
+    v.sBook = route.name === 'book' && (me.role === 'student' || me.role === 'parent');
+
+    // ---- parent: which child ----
+    // Home, Progress, Sessions and Book show one child at a time; the
+    // switcher appears once there is more than one.
+    const kids = me.role === 'parent' ? db.getKidsOf(me.id) : [];
+    const kid = kids.find((k) => k.id === st.kidId) || kids[0] || null;
+    const kidId = kid ? kid.id : '';
+    v.kidSwitcher = kids.length > 1 ? this.renderKidSwitcher(kids, kidId) : null;
+    v.bookKicker = me.role === 'parent' ? 'Parent' : 'Student';
+    v.bookEl = v.sBook ? (me.role === 'parent' ? this.renderBooking(me, kidId, kid ? kid.name : '') : this.renderBooking(me, me.id, me.name)) : null;
     v.sDev = route.name === 'dev' && me.role === 'admin' && !db.viewAs.current();
     v.sDash = route.name === 'dash'; v.sModule = route.name === 'module' && !!ctx; v.sProblem = route.name === 'problem' && !!ctx;
     v.sStudents = route.name === 'students'; v.sLibrary = route.name === 'library';
@@ -4581,10 +5296,11 @@ class Component extends DCLogic {
     if (ueUser) {
       const setUE = (patch) => this.setState({ userEdit: Object.assign({}, this.state.userEdit, patch) });
       const fu = (k) => (e) => setUE({ [k]: e.target.value, err: '' });
-      v.ueKicker = UE.role === 'tutor' ? 'Edit tutor' : UE.role === 'student' ? 'Edit tutee' : 'Edit account';
+      v.ueKicker = UE.role === 'tutor' ? 'Edit tutor' : UE.role === 'student' ? 'Edit tutee' : UE.role === 'parent' ? 'Edit parent' : 'Edit account';
       v.ueTitle = ueUser.name + (ueUser.active ? '' : ' (deactivated)');
       v.ueName = UE.name; v.onUeName = fu('name');
-      v.ueIsTutee = UE.role === 'student'; v.ueIsTutor = UE.role === 'tutor';
+      v.ueIsTutee = UE.role === 'student'; v.ueIsTutor = UE.role === 'tutor'; v.ueIsParent = UE.role === 'parent';
+      v.ueBookingEl = v.ueIsTutor ? this.renderBookingSettings(UE.id) : null;
       v.ueEmail = UE.email; v.onUeEmail = fu('email');
       const curTutor = v.ueIsTutee ? db.tutorOf(UE.id) : null;
       const activeTutors = db.getUsers().filter((u) => u.role === 'tutor' && u.active).sort(byName);
@@ -4635,6 +5351,11 @@ class Component extends DCLogic {
           if (email !== String(u.email || '').toLowerCase()) patch.email = email;
           const was = db.tutorOf(cur.id);
           if ((cur.tutorId || '') !== (was ? was.id : '')) patch.tutorId = cur.tutorId || '';
+        }
+        if (cur.role === 'parent') {
+          const email = cur.email.trim().toLowerCase();
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setUE({ err: 'Enter a valid email address.' }); return; }
+          if (email !== String(u.email || '').toLowerCase()) patch.email = email;
         }
         if (cur.role === 'tutor') {
           const un = cur.username.trim().toLowerCase();
@@ -4722,8 +5443,12 @@ class Component extends DCLogic {
 
     // ---- a tutor's own name ----
     const NE = st.nameEdit;
-    v.hasNameEdit = !!NE && me.role === 'tutor';
+    v.hasNameEdit = !!NE && (me.role === 'tutor' || me.role === 'parent');
     if (v.hasNameEdit) {
+      v.neIsTutor = me.role === 'tutor';
+      v.neNote = me.role === 'tutor'
+        ? 'This is how your tutees and the coordinator see you. An admin changes your username. Forgot your PIN? Sign out and use \u201cForgot PIN?\u201d.'
+        : 'This is how tutors and the coordinator see you. An admin changes your sign-in email. Forgot your PIN? Sign out and use \u201cForgot PIN?\u201d.';
       const setNE = (patch) => this.setState({ nameEdit: Object.assign({}, this.state.nameEdit, patch) });
       v.neValue = NE.value; v.onNeValue = (e) => setNE({ value: e.target.value, err: '' });
       v.neLink = NE.link || ''; v.onNeLink = (e) => setNE({ link: e.target.value, err: '' });
@@ -4736,7 +5461,7 @@ class Component extends DCLogic {
         const next = cur.value.trim();
         if (!next) { setNE({ err: 'Your name cannot be blank.' }); return; }
         if (next.length > 80) { setNE({ err: 'Keep it under 80 characters.' }); return; }
-        const link = String(cur.link || '').trim();
+        const link = me.role === 'tutor' ? String(cur.link || '').trim() : (me.defaultMeetingLink || '');
         const linkErr = db.meetingLinkProblem(link);
         if (linkErr) { setNE({ err: linkErr }); return; }
         const nameChanged = next !== me.name, linkChanged = link !== (me.defaultMeetingLink || '');
@@ -5213,6 +5938,11 @@ class Component extends DCLogic {
       }));
       v.lfStruggles = G.struggles; v.onLfStruggles = fg('struggles');
       v.lfParent = G.parentCommunication; v.onLfParent = fg('parentCommunication');
+      // The two fields parents read (017), from the sheet dated Sept 23, 2026 on.
+      const parentsRead = !G.sessionDate || G.sessionDate >= Component.PARENT_LOGS_FROM;
+      v.lfParentHelp = parentsRead ? 'Visible to parents. Write this as if the parent is reading it \u2014 because they are.'
+        : 'Dated before Sept 23, 2026: parents never see this sheet.';
+      v.lfParentHelpStyle = parentsRead ? 'color:#5c3d00;font-weight:600' : 'opacity:0.6';
       v.lfPaymentOpts = PAYMENTS.map((p) => ({
         label: p.label, active: G.paymentStatus === p.value, pick: () => setG({ paymentStatus: p.value, err: '' })
       }));
@@ -5272,6 +6002,7 @@ class Component extends DCLogic {
       v.slNew = openLogForm(tid, '', 'logs');
       v.slEmpty = logs.length === 0;
       v.slLogs = logs.map((l) => ({
+        parentVisible: l.status === 'submitted' && !!l.parentVisible,
         dateText: fmtLogDate(l.sessionDate),
         statusClass: statusClass(l), statusLabel: statusLabel(l),
         summary: summarise(l),
@@ -5322,6 +6053,7 @@ class Component extends DCLogic {
       };
 
       v.alRows = rows.map((l) => ({
+        parentVisible: l.status === 'submitted' && !!l.parentVisible,
         dateText: fmtLogDate(l.sessionDate),
         tuteeName: nameOf(l.tuteeId), tutorName: tutorOfLog(l),
         duration: l.duration || '\u2014',
@@ -5334,6 +6066,7 @@ class Component extends DCLogic {
       // The expanded sheets sit under the table rather than inside it, so a row
       // opening does not push a nine-field block through the column layout.
       v.alOpenLogs = rows.filter((l) => isOpen(l.id)).map((l) => ({
+        parentVisible: l.status === 'submitted' && !!l.parentVisible,
         heading: nameOf(l.tuteeId) + ' \u00b7 ' + fmtLogDate(l.sessionDate),
         statusClass: statusClass(l), statusLabel: statusLabel(l),
         toggle: toggleLog(l.id),
@@ -5562,6 +6295,49 @@ class Component extends DCLogic {
       v.sCopyLabel = AD.sCopied ? 'Copied \u2713' : 'Copy setup link';
       v.sCopySetup = () => this.copyText(this.state.admin.sSetup).then((ok) => setAdmin({ sCopied: ok }));
       v.uMsg = AD.uMsg; v.hasUMsg = !!AD.uMsg;
+
+      // New parent (017): signs in with their email like a tutee, and is
+      // linked to the children ticked here.
+      v.pName = AD.pName; v.onPName = F('admin', 'pName');
+      v.pEmail = AD.pEmail; v.onPEmail = F('admin', 'pEmail');
+      v.pKidFilter = AD.pKidFilter; v.onPKidFilter = F('admin', 'pKidFilter');
+      const pq = String(AD.pKidFilter || '').trim().toLowerCase();
+      const pPool = db.getUsers().filter((u) => u.role === 'student' && u.active).sort(byName);
+      const pKids = AD.pKids || {};
+      v.pKidOpts = pPool.filter((t) => !pq || t.name.toLowerCase().indexOf(pq) >= 0 || pKids[t.id]).map((t) => ({
+        name: t.name, checked: !!pKids[t.id],
+        toggle: () => { const K = Object.assign({}, this.state.admin.pKids); if (K[t.id]) delete K[t.id]; else K[t.id] = true; setAdmin({ pKids: K }); }
+      }));
+      v.pNoKids = !v.pKidOpts.length;
+      const pPicked = Object.keys(pKids).filter((k) => pKids[k]);
+      v.pKidCount = pPicked.length ? plural(pPicked.length, 'child', 'children') + ' ticked' : 'Optional: link children now or later.';
+      v.createParent = () => {
+        const A2 = this.state.admin;
+        if (A2.pBusy) return;
+        const email = A2.pEmail.trim().toLowerCase(), nm = A2.pName.trim();
+        if (!nm) { setAdmin({ pMsg: 'A name is required.' }); return; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setAdmin({ pMsg: 'A valid email is required: they sign in with it and their invite goes there.' }); return; }
+        const ids = Object.keys(A2.pKids || {}).filter((k) => A2.pKids[k]);
+        setAdmin({ pBusy: true, pSetup: '', pCopied: false, pMsg: 'Creating \u201c' + nm + '\u201d\u2026' });
+        db.createUser({ role: 'parent', name: nm, email: email, tuteeIds: ids }).then(
+          (out) => setAdmin({ pBusy: false, pName: '', pEmail: '', pKids: {}, pKidFilter: '', pSetup: out.setup_link || '', pMsg: 'Parent ' + madeText(nm, out) }),
+          (err) => setAdmin({ pBusy: false, pMsg: err.message || 'Could not create that parent.' })
+        );
+      };
+      v.pMsg = AD.pMsg; v.hasPMsg = !!AD.pMsg; v.pBusy = !!AD.pBusy;
+      v.hasPSetup = !!AD.pSetup;
+      v.pCopyLabel = AD.pCopied ? 'Copied \u2713' : 'Copy setup link';
+      v.pCopySetup = () => this.copyText(this.state.admin.pSetup).then((ok) => setAdmin({ pCopied: ok }));
+      v.openBulkLink = () => this.setState({ plink: { parents: {}, tutees: {}, pf: '', tf: '', busy: false, err: '' } });
+      const unlinkChip = (parent, tutee, label) => ({
+        name: label, title: 'Unlink ' + parent.name + ' from ' + tutee.name,
+        unlink: () => openDialog({
+          kicker: 'Unlink parent', title: parent.name + ' \u00b7 ' + tutee.name,
+          body: parent.name + ' will no longer see ' + tutee.name + '\u2019s sessions, progress or notes, or get their invites and reminders.',
+          confirmLabel: 'Unlink',
+          run: () => db.unlinkParent(parent.id, tutee.id).then(() => setAdmin({ uMsg: 'Unlinked \u201c' + parent.name + '\u201d from \u201c' + tutee.name + '\u201d.' }))
+        })
+      });
       const tutors = db.getUsers().filter((u) => u.role === 'tutor');
       const activeTutors = tutors.filter((t) => t.active);
       const busyRow = (id) => !!(this.state.admin.busy || {})[id];
@@ -5573,7 +6349,7 @@ class Component extends DCLogic {
       // Where the account is with its PIN, and what can be done about it. A
       // tutor with no confirmed contact email cannot be mailed, so for them
       // Copy setup link is the main button.
-      const mailable = (u) => u.role === 'student' || !!((db.reminders.prefsOf(u.id) || {}).verified);
+      const mailable = (u) => u.role === 'student' || u.role === 'parent' || !!((db.reminders.prefsOf(u.id) || {}).verified);
       const accountActions = (u) => {
         const now = Date.now(), invited = !u.pinSet && !!u.setupSentAt;
         const expired = !u.pinSet && u.setupExpires && u.setupExpires < now;
@@ -5666,9 +6442,51 @@ class Component extends DCLogic {
         return Object.assign({
           name: s.name, email: s.email, tutorId: cur ? cur.id : '', options: opts,
           tutorAria: 'Tutor for ' + s.name,
-          onLink: (e) => { db.linkStudent(s.id, e.target.value).catch(() => {}); }
+          onLink: (e) => { db.linkStudent(s.id, e.target.value).catch(() => {}); },
+          parents: db.getParentsOf(s.id).map((pa) => unlinkChip(pa, s, pa.name)),
+          addLink: () => this.setState({ plink: { parents: {}, tutees: { [s.id]: true }, pf: '', tf: '', busy: false, err: '' } })
         }, rowActions(s));
       });
+      v.parentRows = db.getUsers().filter((u) => u.role === 'parent').sort(byName).map((pa) => Object.assign({
+        name: pa.name, email: pa.email || '\u2014',
+        kids: db.getKidsOf(pa.id).map((k) => unlinkChip(pa, k, k.name)),
+        addLink: () => this.setState({ plink: { parents: { [pa.id]: true }, tutees: {}, pf: '', tf: '', busy: false, err: '' } })
+      }, rowActions(pa)));
+      v.hasParentRows = v.parentRows.length > 0; v.noParentRows = !v.hasParentRows;
+    }
+
+    // ---- Link parents dialog (017) ----
+    const PL = st.plink;
+    v.hasPLink = !!PL && me.role === 'admin';
+    if (v.hasPLink) {
+      const setPL = (patch) => this.setState({ plink: Object.assign({}, this.state.plink, patch) });
+      const pick = (key, id) => () => { const cur = Object.assign({}, this.state.plink[key]); if (cur[id]) delete cur[id]; else cur[id] = true; setPL({ [key]: cur, err: '' }); };
+      const match = (q, u, on) => on || !q || u.name.toLowerCase().indexOf(q) >= 0;
+      const pf = String(PL.pf || '').trim().toLowerCase(), tf = String(PL.tf || '').trim().toLowerCase();
+      v.plPFilter = PL.pf || ''; v.onPlPFilter = (e) => setPL({ pf: e.target.value });
+      v.plTFilter = PL.tf || ''; v.onPlTFilter = (e) => setPL({ tf: e.target.value });
+      v.plParents = db.getUsers().filter((u) => u.role === 'parent' && u.active && match(pf, u, PL.parents[u.id])).sort(byName)
+        .map((u) => ({ name: u.name, checked: !!PL.parents[u.id], toggle: pick('parents', u.id) }));
+      v.plTutees = db.getUsers().filter((u) => u.role === 'student' && u.active && match(tf, u, PL.tutees[u.id])).sort(byName)
+        .map((u) => ({ name: u.name, checked: !!PL.tutees[u.id], toggle: pick('tutees', u.id) }));
+      v.plNoParents = !v.plParents.length; v.plNoTutees = !v.plTutees.length;
+      const ps = Object.keys(PL.parents).filter((k) => PL.parents[k]), ts = Object.keys(PL.tutees).filter((k) => PL.tutees[k]);
+      const pairs = [];
+      ps.forEach((pid) => ts.forEach((tid) => { if (!db.getParentsOf(tid).some((x) => x.id === pid)) pairs.push({ parentId: pid, tuteeId: tid }); }));
+      v.plSummary = !ps.length || !ts.length ? 'Tick at least one parent and one tutee.'
+        : pairs.length ? plural(pairs.length, 'new link') + ' will be made.' : 'Every ticked pair is already linked.';
+      v.plCantSave = !!PL.busy || !pairs.length;
+      v.plErr = PL.err; v.plHasErr = !!PL.err;
+      v.plClose = () => { if (!(this.state.plink && this.state.plink.busy)) this.setState({ plink: null }); };
+      v.plStop = stopProp;
+      v.plSave = () => {
+        if (!pairs.length || this.state.plink.busy) return;
+        setPL({ busy: true, err: '' });
+        db.linkParents(pairs).then(
+          (n) => this.setState({ plink: null, admin: Object.assign({}, this.state.admin, { uMsg: 'Linked ' + plural(n, 'parent\u2013tutee pair') + '.' }) }),
+          (err) => setPL({ busy: false, err: (err && err.message) || 'Those links did not save.' })
+        );
+      };
     }
 
     if (v.sModules) {
@@ -6214,13 +7032,14 @@ class Component extends DCLogic {
     // Students opens them too; everything they need is computed here whatever
     // the route.
     const CAL = st.cal, SST = Component.SESSION_STATUS;
-    const staff = me.role !== 'student';
+    const staff = me.role === 'tutor' || me.role === 'admin';
+    const isParent = me.role === 'parent';
     const canSchedule = me.role === 'tutor' || me.role === 'admin';
     const setCal = (patch) => this.setState({ cal: Object.assign({}, this.state.cal, patch) });
     const personName = (id) => { const u = id && db.getUser(id); return u ? u.name : '\u2014'; };
     // A tutee's session with a tutor they have since moved on from: RLS no
     // longer returns that tutor's profile, so there is no name to show.
-    const tutorName = (id) => { const u = id && db.getUser(id); return u ? u.name : (me.role === 'student' ? 'a previous tutor' : '\u2014'); };
+    const tutorName = (id) => { const u = id && db.getUser(id); return u ? u.name : (!staff ? 'a previous tutor' : '\u2014'); };
     // `s` is a row or a collapsed occurrence (db.collapseSessions), whose
     // `members` are one row per tutee. A tutee's cache holds only their own row
     // of a group, so they see the tutor, never the other tutees.
@@ -6228,6 +7047,7 @@ class Component extends DCLogic {
     const isGroupOf = (s) => membersOf(s).length > 1;
     const labelOf = (s) => {
       if (me.role === 'student') return tutorName(s.tutorId) + (s.groupId ? ' (group)' : '');
+      if (isParent) return personName(s.tuteeId) + ' \u00b7 ' + tutorName(s.tutorId);
       const rows = membersOf(s);
       return rows.length > 1 ? 'Group: ' + rows.map((r) => personName(r.tuteeId)).join(', ') : personName(s.tuteeId);
     };
@@ -6250,9 +7070,10 @@ class Component extends DCLogic {
     // this file updates the invited event rather than adding a second one: a
     // tutee's own row, a solo session's row, a group's one event for its tutor.
     const icsEvent = (s) => ({
-      uid: s.groupId && me.role !== 'student' ? 'grp-' + s.groupId + '@peerprepacademy.com' : (s.icsUid || s.id + '@peerprepacademy.com'),
+      uid: s.groupId && staff ? 'grp-' + s.groupId + '@peerprepacademy.com' : (s.icsUid || s.id + '@peerprepacademy.com'),
       start: s.start, end: s.end, cancelled: s.status === 'cancelled',
       summary: me.role === 'student' ? (s.groupId ? 'Group tutoring with ' : 'Tutoring with ') + tutorName(s.tutorId)
+        : isParent ? personName(s.tuteeId) + '\u2019s tutoring with ' + tutorName(s.tutorId)
         : isGroupOf(s) ? 'Group tutoring: ' + membersOf(s).map((r) => personName(r.tuteeId)).join(', ') : 'Tutoring: ' + personName(s.tuteeId),
       location: s.meetingLink || s.location,
       description: [me.role === 'admin' ? 'Tutor: ' + personName(s.tutorId) : '', s.meetingLink ? 'Join: ' + s.meetingLink : '', s.notes].filter(Boolean).join('\n')
@@ -6288,7 +7109,7 @@ class Component extends DCLogic {
         const [y, m] = a.split('-').map(Number);
         return db.localDate(new Date(y, m - 1 + dir, 1, 12).getTime());
       };
-      v.calKicker = me.role === 'student' ? 'Student' : me.role === 'tutor' ? 'Tutor' : 'Admin';
+      v.calKicker = me.role === 'student' ? 'Student' : isParent ? 'Parent' : me.role === 'tutor' ? 'Tutor' : 'Admin';
       v.calTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'your local time';
       v.calToday = () => setCal({ anchor: this.todayLocal(), err: '' });
       v.calPrev = () => setCal({ anchor: shiftAnchor(-1), err: '' });
@@ -6308,7 +7129,12 @@ class Component extends DCLogic {
       v.calIsAdmin = me.role === 'admin';
       v.calTabRem = v.calIsAdmin && CAL.tab === 'reminders';
       v.calTabRel = v.calIsAdmin && CAL.tab === 'reliability';
-      v.calTabGrid = !v.calTabRem && !v.calTabRel;
+      v.calTabReq = v.calIsAdmin && CAL.tab === 'requests';
+      v.calTabGrid = !v.calTabRem && !v.calTabRel && !v.calTabReq;
+      v.calPickReq = () => setCal({ tab: 'requests' });
+      const openReqs = v.calIsAdmin ? db.booking.open() : [];
+      v.calReqLabel = 'Requests' + (openReqs.length ? ' (' + openReqs.length + ')' : '');
+      v.calReqEl = v.calTabReq ? this.renderAdminRequests(me, openReqs, openPop) : null;
       v.calPickGrid = () => setCal({ tab: 'grid' });
       v.calPickRem = () => { setCal({ tab: 'reminders', remMsg: '' }); db.reminders.reload(); };
       v.calPickRel = () => { setCal({ tab: 'reliability', relMsg: '' }); db.reminders.reload(); };
@@ -6320,7 +7146,7 @@ class Component extends DCLogic {
       v.calCanWrite = canSchedule;
       v.calNew = () => openForm({ date: CAL.anchor >= this.todayLocal() ? CAL.anchor : this.todayLocal(), tutorId: calTutor });
       v.calErr = CAL.err; v.calHasErr = !!CAL.err;
-      v.calStatusLegend = ['scheduled', 'needs_reschedule', 'completed', 'cancelled', 'no_show'].map((k) => ({
+      v.calStatusLegend = ['scheduled', 'requested', 'needs_reschedule', 'completed', 'cancelled', 'no_show'].map((k) => ({
         label: SST[k].label,
         style: 'background:' + SST[k].bg + ';color:' + SST[k].fg + ';border-left:4px solid ' + SST[k].edge + (k === 'cancelled' ? ';text-decoration:line-through' : '')
       }));
@@ -6386,6 +7212,7 @@ class Component extends DCLogic {
     const popS = POP && db.getSession(POP.id) ? db.collapseSessions(db.getSessionGroup(POP.id))[0] : null;
     v.hasCalPop = !!popS;
     v.popIsGroup = false; v.popMembers = [];
+    v.popHasRequest = false; v.popRequestEl = null; v.popNotPending = true;
     if (popS) {
       const s = popS, stt = SST[s.status] || SST.scheduled;
       const members = s.members, isGroup = members.length > 1;
@@ -6405,6 +7232,7 @@ class Component extends DCLogic {
       v.popStatus = stt.label;
       v.popStatusStyle = 'background:' + stt.bg + ';color:' + stt.fg + ';border:1px solid ' + stt.edge;
       v.popTitle = me.role === 'student' ? (s.groupId ? 'Group session with ' : 'Session with ') + tutorName(s.tutorId)
+        : isParent ? personName(s.tuteeId) + ': session with ' + tutorName(s.tutorId)
         : isGroup ? 'Group session \u00b7 ' + members.length + ' tutees' : personName(s.tuteeId);
       v.popWhen = new Date(s.start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
       v.popTime = this.fmtSpan(s) + ' (' + Math.round((s.end - s.start) / 60000) + ' min)';
@@ -6413,7 +7241,7 @@ class Component extends DCLogic {
       v.popJoin = s.meetingLink || '';
       v.popHasJoin = !!s.meetingLink && s.status !== 'cancelled';
       const cs = this.confirmState(s);
-      const showConfirm = me.role !== 'student' && (s.status === 'scheduled' || s.status === 'needs_reschedule') && s.start > nowMs;
+      const showConfirm = staff && (s.status === 'scheduled' || s.status === 'needs_reschedule') && s.start > nowMs;
       v.popHasConfirm = showConfirm;
       v.popConfirmText = s.status === 'needs_reschedule' ? 'The tutor asked for a new time.'
         : cs.confirmed ? '\u2713 Confirmed by ' + (cs.by ? personName(cs.by) : 'the tutor') + ' ' + this.fmtStamp(cs.at)
@@ -6427,7 +7255,7 @@ class Component extends DCLogic {
       v.popConfirm = act(() => db.confirmSession(s.id));
       v.popReschedule = act(() => db.requestReschedule(s.id));
       const chips = this.rsvpChips(s.id);
-      v.popRsvps = chips; v.popHasRsvps = me.role !== 'student' && chips.length > 0;
+      v.popRsvps = chips; v.popHasRsvps = staff && chips.length > 0;
       v.popHasLoc = !!s.location;
       v.popLocIsLink = /^https?:\/\//i.test(s.location);
       v.popLocText = !v.popLocIsLink;
@@ -6478,6 +7306,18 @@ class Component extends DCLogic {
       v.popCanLog = me.role === 'tutor' && !isGroup && s.status !== 'cancelled' && s.start <= nowMs;
       v.popLogLabel = logLabel(s);
       v.popLog = () => logFromSession(s, from);
+
+      // A booking request (018) is answered, not edited: its own panel, and
+      // none of the scheduled-session buttons.
+      const pending = db.booking.isPending(s);
+      v.popHasRequest = pending;
+      v.popRequestEl = pending ? this.renderRequestPanel(s, me) : null;
+      v.popNotPending = !pending;
+      if (pending) {
+        v.popCanWrite = false; v.popIsScheduled = false; v.popCanReopen = false; v.popCanCancelFuture = false; v.popCanLog = false;
+        v.popHasConfirm = false; v.popCanConfirm = false; v.popCanReschedule = false; v.popHasJoin = false; v.popHasLoc = false;
+        v.popHasNotes = false; v.popHasBell = false; v.popHasLogState = false; v.popHasSeries = false;
+      }
 
       // One line per tutee of a group: their own status and their own sheet.
       v.popIsGroup = isGroup;
@@ -6655,6 +7495,10 @@ class Component extends DCLogic {
       const RM = db.reminders;
       v.hIsTutor = isTutor; v.hIsTutee = !isTutor;
       v.homeGreeting = 'Hi, ' + String(me.name || '').split(' ')[0];
+      // A parent sees one child at a time; kidId is that child.
+      const kidName = kid ? kid.name : '';
+      v.hEyebrow = isParent ? (kid ? kidName.split(' ')[0] + '\u2019s next session' : 'Next session') : 'Your next session';
+      v.hNoKids = isParent && !kid;
 
       // Setup warnings. They stay until the gap is closed; there is no dismiss.
       const prefs = RM.ready() ? RM.myPrefs() : null;
@@ -6708,7 +7552,7 @@ class Component extends DCLogic {
       // The next session: scheduled, starting no earlier than 15 minutes ago,
       // so one that has just begun stays up. One entry per occurrence.
       const now = Date.now(), JOIN_EARLY = 15 * 60000;
-      const mine = db.collapseSessions(db.getSessions(isTutor ? { tutorId: me.id, from: now - JOIN_EARLY } : { tuteeId: me.id, from: now - JOIN_EARLY }))
+      const mine = db.collapseSessions(db.getSessions(isTutor ? { tutorId: me.id, from: now - JOIN_EARLY } : { tuteeId: isParent ? kidId || '-' : me.id, from: now - JOIN_EARLY }))
         .filter((x) => x.status === 'scheduled' && x.start >= now - JOIN_EARLY)
         .sort((a, b) => a.start - b.start);
       const hero = mine[0] || null;
@@ -6774,10 +7618,12 @@ class Component extends DCLogic {
         v.hLog = () => (group ? openPop(hero.id) : logFromSession(hero, 'home'));
         v.hHasCal = !isTutor;
         v.hCalHref = !isTutor ? this.googleCalendarHref(icsEvent(hero)) : '';
-        const myReply = !isTutor && RM.rsvpsForSession ? RM.rsvpsForSession(hero.id).filter((r) => r.profileId === me.id)[0] : null;
+        // A parent sees their own reply, or else their child's.
+        const replies = !isTutor && RM.rsvpsForSession ? RM.rsvpsForSession(hero.id) : [];
+        const myReply = replies.filter((r) => r.profileId === me.id)[0] || (isParent ? replies.filter((r) => r.profileId === hero.tuteeId)[0] : null);
         const rs = myReply ? Component.RSVP_STYLE[myReply.status] || Component.RSVP_STYLE.TENTATIVE : null;
         v.hHasRsvp = !!rs;
-        v.hRsvpText = rs ? 'You replied: ' + rs.label : '';
+        v.hRsvpText = rs ? (myReply.profileId === me.id ? 'You replied: ' : kidName.split(' ')[0] + ' replied: ') + rs.label : '';
         v.hRsvpStyle = rs ? rs.style : '';
         v.hDetails = (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(hero.id); };
       }
@@ -6803,7 +7649,7 @@ class Component extends DCLogic {
         const red = 'color:#8c1d18;font-weight:600', amber = 'color:#5c3d00;font-weight:600';
         const unconfirmed = mine.filter((x) => x.start > now && x.start - now <= lead && this.confirmState(x).open).map((x) => ({
           name: nameOf(x), when: this.fmtSessionLA(x, true),
-          why: this.confirmState(x).escalated ? 'Unconfirmed — coordinator alerted' : 'Not confirmed', whyStyle: red,
+          why: this.confirmState(x).escalated ? 'Unconfirmed — coordinator alerted' : 'Not confirmed', whyStyle: red, cls: '',
           open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(x.id); },
           actLabel: 'Confirm', busy: !!busy[x.id],
           act: () => { setBusy(x.id, true); db.confirmSession(x.id).then(() => setBusy(x.id, false), (err) => { setBusy(x.id, false); this.setState({ flash: (err && err.message) || 'That did not save.' }); }); }
@@ -6815,13 +7661,24 @@ class Component extends DCLogic {
             const grp = isGroupOf(x), ls = logState(x);
             return {
               name: nameOf(x), when: this.fmtSessionLA(x, true),
-              why: grp ? ls.count + ' of ' + ls.of + ' logs submitted' : 'Log needed', whyStyle: amber,
+              why: grp ? ls.count + ' of ' + ls.of + ' logs submitted' : 'Log needed', whyStyle: amber, cls: '',
               open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(x.id); },
               actLabel: grp ? 'Open' : logLabel(x), busy: false,
               act: () => (grp ? openPop(x.id) : logFromSession(x, 'home'))
             };
           });
-        const all = unconfirmed.concat(past);
+        // Booking requests first (018): hatched, answered from here or the popover.
+        const purple = 'color:#4a2a73;font-weight:600';
+        const asks = db.collapseSessions(db.booking.open((s) => s.tutorId === me.id)).map((x) => ({
+          name: nameOf(x), when: this.fmtSessionLA(x, true), cls: 'home-row-req',
+          why: x.status === 'requested' ? 'Session request' : 'New time proposed — waiting on them', whyStyle: purple,
+          open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(x.id); },
+          actLabel: x.status === 'requested' ? 'Accept' : 'Open', busy: !!busy[x.id],
+          act: x.status === 'requested'
+            ? () => { setBusy(x.id, true); db.booking.answer(x.id, 'accept').then(() => setBusy(x.id, false), (err) => { setBusy(x.id, false); this.setState({ flash: (err && err.message) || 'That did not save.' }); }); }
+            : () => openPop(x.id)
+        }));
+        const all = asks.concat(unconfirmed, past);
         v.hAttn = all.slice(0, 6);
         v.hAttnEmpty = !all.length;
         v.hAttnMore = all.length > 6;
@@ -6829,14 +7686,82 @@ class Component extends DCLogic {
       }
 
       // Tutee: up to three assignments still to finish, soonest due first.
+      // A parent gets the same card for their child, from the progress view,
+      // pointing at Progress rather than at the work itself.
       v.hWork = [];
-      if (!isTutor) {
+      v.hAllWorkLabel = isParent ? 'All progress \u2192' : 'All modules \u2192';
+      if (isParent) {
+        const open = (kid ? db.parentProgress(kid.id) : []).filter((r) => !(r.total > 0 && r.answered >= r.total))
+          .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
+        v.hWork = open.slice(0, 3).map((r) => ({
+          title: r.title, dueText: r.due ? fmtDate(r.due) : '\u2014',
+          pctW: (r.total ? Math.round(100 * r.answered / r.total) : 0) + '%',
+          progressText: r.answered + '/' + r.total + ' answered',
+          openLink: goE('progress')
+        }));
+        v.hWorkEmpty = !open.length;
+        v.hWorkEmptyText = kid && db.parentProgress(kid.id).length ? 'All caught up \u2014 everything assigned is finished.' : 'Nothing assigned yet.';
+      } else if (!isTutor) {
         const open = (v.dashCards || []).filter((c) => !c.done).sort((a, b) => String(a.due).localeCompare(String(b.due)));
         v.hWork = open.slice(0, 3);
         v.hWorkEmpty = !open.length;
         v.hWorkEmptyText = (v.dashCards || []).length ? 'All caught up — everything assigned is finished.' : 'Nothing assigned yet. Your tutor will add modules here.';
       }
-      v.hAllWork = goE('dash');
+      v.hAllWork = goE(isParent ? 'progress' : 'dash');
+    }
+
+    // ---- parent: Progress and Sessions (017) ----
+    // Scores come from parent_assignment_progress and notes from
+    // parent_session_log_view; neither carries problem text, answers, or any
+    // other field of the tutor's sheet.
+    if (v.sProgress) {
+      const first = kid ? kid.name.split(' ')[0] : '';
+      v.ppTitle = kid ? first + '\u2019s progress' : 'Progress';
+      v.ppHasKid = !!kid; v.ppNoKid = !kid;
+      const list = kid ? db.parentProgress(kid.id) : [];
+      const done = list.filter((r) => r.total > 0 && r.answered >= r.total);
+      const answered = list.reduce((n, r) => n + r.answered, 0), correct = list.reduce((n, r) => n + r.correct, 0);
+      v.ppCount = String(list.length); v.ppDone = String(done.length);
+      v.ppScore = answered ? scorePct(correct, answered) : '\u2014';
+      v.ppErrors = String(kid ? db.unresolvedErrors(kid.id) : 0);
+      v.ppEmpty = !list.length;
+      v.ppRows = list.slice().sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || a.title.localeCompare(b.title)).map((r) => {
+        const finished = r.total > 0 && r.answered >= r.total, started = r.answered > 0;
+        const overdue = !finished && r.due && r.due < todayISO;
+        return {
+          title: r.title, subject: r.subject || 'General', dueText: r.due ? fmtDate(r.due) : '\u2014',
+          overdueText: overdue ? ' \u00b7 overdue' : '', overdueStyle: overdue ? 'color:#8c1d18;font-weight:600' : '',
+          pctW: (r.total ? Math.round(100 * r.answered / r.total) : 0) + '%',
+          progressText: r.answered + ' of ' + r.total + ' answered',
+          scoreText: r.answered ? scorePct(r.correct, r.answered) + ' correct' : '\u2014',
+          stateText: finished ? 'Finished' : started ? 'In progress' : 'Not started',
+          stateStyle: finished ? 'border:1px solid #1f7a44;background:#e2f3e8;color:#155d33'
+            : started ? 'border:1px solid #8a5a00;background:#fdf3dc;color:#5c3d00' : 'border:1px solid var(--color-neutral-300)'
+        };
+      });
+      const act = list.filter((r) => r.lastActivity).sort((a, b) => b.lastActivity - a.lastActivity).slice(0, 8);
+      v.ppActivity = act.map((r) => ({
+        title: r.title, when: this.fmtStamp(r.lastActivity),
+        progressText: r.answered + ' of ' + r.total + ' answered' + (r.answered ? ', ' + scorePct(r.correct, r.answered) + ' correct' : '')
+      }));
+      v.ppActEmpty = !act.length;
+    }
+
+    if (v.sPSessions) {
+      v.psTitle = kid ? kid.name.split(' ')[0] + '\u2019s sessions' : 'Sessions';
+      const logs = kid ? db.parentLogs(kid.id) : [];
+      v.psEmpty = !logs.length;
+      v.psRows = logs.map((l) => {
+        const n = l.progressRating;
+        return {
+          date: new Date(l.sessionDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }),
+          tutor: l.tutorName || 'their tutor',
+          dots: [1, 2, 3, 4, 5].map((i) => ({ cls: 'ps-dot' + (n && i <= n ? ' ps-dot-on' : '') })),
+          ratingText: n ? n + ' of 5 (1 = struggled, 5 = mastered)' : 'not marked',
+          ratingTitle: n ? 'Progress ' + n + ' of 5' : 'Progress not marked',
+          text: l.parentCommunication, hasText: !!l.parentCommunication.trim(), noText: !l.parentCommunication.trim()
+        };
+      });
     }
 
     // ---- tutor dashboard: this week ----

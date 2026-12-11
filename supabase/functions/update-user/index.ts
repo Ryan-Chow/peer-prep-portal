@@ -2,7 +2,7 @@
 //
 // Everything on the Users tab's Edit dialog, plus Deactivate / Reactivate:
 //   display_name   profiles, and the auth metadata the trigger copied it from
-//   email          tutees: the address they sign in with
+//   email          tutees and parents: the address they sign in with
 //   username       tutors: the username, and the synthetic address it expands to
 //   default_meeting_link  tutors: their own Zoom / Meet room ('' clears it),
 //                  copied onto sessions booked without a link
@@ -49,7 +49,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   if (has('email')) {
-    if (target.role !== 'tutee') return json({ error: 'Only a tutee signs in with an email address.' }, 400);
+    if (target.role !== 'tutee' && target.role !== 'parent') return json({ error: 'Only tutees and parents sign in with an email address.' }, 400);
     const email = String(body.email ?? '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'A valid email is required.' }, 400);
     if (email !== (target.email ?? '').toLowerCase()) {
@@ -152,9 +152,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (error) return json({ error: 'The sign-in details changed but the profile did not: ' + error.message }, 500);
   }
 
-  // A tutee whose reminders went to their old login address follows it to
+  // A tutee or parent whose reminders went to their old login address follows it to
   // the new one; a separate address they chose stays put.
-  if (profilePatch.email && target.role === 'tutee' && contactEmail === undefined) {
+  if (profilePatch.email && (target.role === 'tutee' || target.role === 'parent') && contactEmail === undefined) {
     const { error } = await admin.from('notification_prefs')
       .update({ contact_email: profilePatch.email, contact_email_verified_at: new Date().toISOString() })
       .eq('profile_id', target.id).eq('contact_email', (target.email ?? '').toLowerCase());

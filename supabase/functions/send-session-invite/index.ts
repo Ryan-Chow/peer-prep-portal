@@ -4,9 +4,10 @@
 // Called two ways:
 //   * by the sessions statement triggers (migration 014), with the secret key
 //     as bearer: { op, rows: [{ id, old_tutor_id?, old_group_id?, deleted?,
-//     ics_uid?, confirmed?, reschedule? }] }. Sends a REQUEST (new or changed)
-//     or a CANCEL to whoever needs one, then the "confirmed" note to tutees
-//     and the reschedule alert to the coordinator;
+//     ics_uid?, confirmed?, reschedule?, status?, old_status?, by? }] }.
+//     Sends a REQUEST (new or changed) or a CANCEL to whoever needs one, then
+//     the "confirmed" note to tutees, the reschedule alert to the
+//     coordinator, and the booking mail (_shared/booking.ts);
 //   * by an admin: { action: 'resend', session_id } sends the occurrence's
 //     invites again even when nothing changed.
 //
@@ -17,6 +18,7 @@
 
 import { cors, isUuid, json, VIEW_AS_REFUSAL, viewAsClaim } from '../_shared/admin.ts';
 import { sameSecret, secretKeys, serviceClient } from '../_shared/reminders.ts';
+import { sendBookingNotices } from '../_shared/booking.ts';
 import { ChangedRow, groupUid, reconcile, SESSION_COLS, sendConfirmedNotices, sendRescheduleAlerts, uidsFor } from '../_shared/invites.ts';
 
 function isServer(req: Request): boolean {
@@ -45,7 +47,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const invites = await reconcile(admin, uids);
       const confirmed = await sendConfirmedNotices(admin, changed.filter((c) => c.confirmed).map((c) => c.id));
       const alerts = await sendRescheduleAlerts(admin, changed.filter((c) => c.reschedule).map((c) => c.id));
-      return json({ ok: true, invites, confirmed, alerts });
+      const booking = await sendBookingNotices(admin, String(body.op ?? ''), changed);
+      return json({ ok: true, invites, confirmed, alerts, booking });
     } catch (e) {
       console.error('[send-session-invite]', e);
       return json({ error: e instanceof Error ? e.message : String(e) }, 500);

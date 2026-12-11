@@ -13,6 +13,10 @@
 //   reschedule  a tutor who cannot make it: the occurrence becomes
 //             'needs_reschedule' and the coordinator is told (by the
 //             sessions webhook → send-session-invite)
+//   req_accept / req_decline    a tutor answering a booking request (018)
+//   prop_accept / prop_decline  the booker answering the tutor's new time
+//             All four carry the session's awaiting_since, so once anyone
+//             has answered, the other links say so and do nothing.
 //
 // No sign-in: the token is the authority, and it is narrow and short-lived.
 //
@@ -112,6 +116,60 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .in('id', open.map((m) => m.id)).eq('status', 'scheduled');
     if (error) return json({ error: 'Could not mark it: ' + error.message }, 500);
     return json({ kind, what, state: 'done', message: 'Marked as needing a new time. The coordinator has been told and will be in touch.' });
+  }
+
+  if (p.a === 'req_accept' || p.a === 'req_decline' || p.a === 'prop_accept' || p.a === 'prop_decline') {
+    const { data: s } = await admin.from('sessions')
+      .select('id, tutor_id, tutee_id, starts_at, ends_at, status, requested_by, awaiting_since, proposed_starts_at, proposed_ends_at')
+      .eq('id', p.s).maybeSingle();
+    if (!s) return json({ error: 'That request is no longer on the calendar.' }, 404);
+    const forTutor = p.a === 'req_accept' || p.a === 'req_decline';
+    if (forTutor ? s.tutor_id !== p.r : !(s.requested_by === p.r || s.tutee_id === p.r)) {
+      return json({ error: 'This link is not valid.' }, 400);
+    }
+    const { data: actor } = await admin.from('profiles').select('active').eq('id', p.r).maybeSingle();
+    if (!actor || actor.active === false) return json({ error: 'This account is deactivated.' }, 403);
+    const { data: names } = await admin.from('profiles').select('id, display_name, username').in('id', [s.tutor_id, s.tutee_id]);
+    const nameOf = (id: string) => { const n = (names ?? []).find((x) => x.id === id); return (n && (n.display_name || n.username)) || 'someone'; };
+    const showAt = p.a.startsWith('prop') && s.proposed_starts_at ? s.proposed_starts_at : s.starts_at;
+    const what = (forTutor ? 'Session request from ' + nameOf(s.tutee_id) : 'Session with ' + nameOf(s.tutor_id)) +
+      ', ' + fmtDay(showAt) + ' at ' + fmtTime(showAt);
+    const kind = p.a;
+    const want = forTutor ? 'requested' : 'change_requested';
+    const outcome: Record<string, string> = {
+      scheduled: 'It is booked: everyone has a calendar invite.',
+      cancelled: 'It was cancelled.',
+      requested: 'It is back with the tutor.',
+      change_requested: 'The tutor has proposed a different time.',
+    };
+    if (s.status !== want || !s.awaiting_since || Date.parse(s.awaiting_since) !== Date.parse(p.n)) {
+      return json({ kind, what, state: 'done', message: 'Already answered. ' + (outcome[s.status] ?? '') });
+    }
+    const startAt = kind === 'prop_accept' ? s.proposed_starts_at : s.starts_at;
+    if ((kind === 'req_accept' || kind === 'prop_accept') && startAt && Date.parse(startAt) <= Date.now()) {
+      return json({ error: 'That time has already passed.' }, 409);
+    }
+    const label = { req_accept: 'Accept request', req_decline: 'Decline request', prop_accept: 'Accept new time', prop_decline: 'Decline new time' }[kind];
+    if (!confirm) {
+      const message = kind === 'prop_decline' ? 'Your original request goes back to ' + nameOf(s.tutor_id) + '.' : undefined;
+      return json({ kind, what, state: 'ready', label, message });
+    }
+    const patch = kind === 'req_accept' || kind === 'prop_accept' ? { status: 'scheduled' }
+      : kind === 'req_decline' ? { status: 'cancelled', change_note: null } : { status: 'requested', change_note: null };
+    const { data: done, error } = await admin.from('sessions').update(patch).eq('id', s.id).eq('status', want)
+      .eq('awaiting_since', s.awaiting_since).select('id');
+    if (error) {
+      const clash = /sessions_no_overlap|23P01/.test(error.message + ((error as { code?: string }).code ?? ''));
+      return json({ error: clash ? 'That time now clashes with another session. Open the portal to pick another.' : 'Could not save it: ' + error.message }, clash ? 409 : 500);
+    }
+    if (!done?.length) return json({ kind, what, state: 'done', message: 'Already answered.' });
+    const message = {
+      req_accept: 'Accepted. Calendar invites are on their way.',
+      req_decline: 'Declined. They have been told.',
+      prop_accept: 'Booked for the new time. Calendar invites are on their way.',
+      prop_decline: 'Declined. Your original request is back with ' + nameOf(s.tutor_id) + '.',
+    }[kind];
+    return json({ kind, what, state: 'done', message });
   }
 
   if (p.a === 'verify') {

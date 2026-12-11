@@ -37,7 +37,7 @@ export async function mintSetupLink(admin: SupabaseClient, profileId: string, tt
 export interface SetupProfile { id: string; role: string; display_name: string | null; username: string | null; email: string | null; active: boolean }
 
 // What the person types on the sign-in card: a tutor's username, a tutee's
-// email address.
+// or parent's email address.
 export const loginIdentifier = (p: SetupProfile) => (p.role === 'tutor' ? p.username ?? '' : (p.email ?? '').toLowerCase());
 
 // Where a setup link may be mailed: an address proven to be theirs. A tutee's
@@ -49,7 +49,7 @@ export async function setupAddress(admin: SupabaseClient, p: SetupProfile): Prom
   const contact = (prefs?.contact_email ?? '').trim().toLowerCase();
   if (contact && prefs?.contact_email_verified_at && !isSyntheticEmail(contact)) return contact;
   const login = (p.email ?? '').trim().toLowerCase();
-  if (p.role === 'tutee' && isEmail(login) && !isSyntheticEmail(login)) return login;
+  if ((p.role === 'tutee' || p.role === 'parent') && isEmail(login) && !isSyntheticEmail(login)) return login;
   return null;
 }
 

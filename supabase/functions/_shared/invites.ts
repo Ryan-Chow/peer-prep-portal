@@ -14,7 +14,7 @@ export const ORGANIZER = (Deno.env.get('INVITE_ORGANIZER') ?? 'sessions@peerprep
 const ORGANIZER_NAME = 'Peer Prep Academy';
 const PRODID = '-//Peer Prep Academy//Session invites//EN';
 // Resend accepts a few requests a second; this keeps a 26-week series under it.
-const SEND_GAP_MS = 550;
+export const SEND_GAP_MS = 550;
 
 export interface SessionRow {
   id: string; tutor_id: string; tutee_id: string; starts_at: string; ends_at: string;
@@ -24,8 +24,8 @@ export interface SessionRow {
 }
 export const SESSION_COLS = 'id, tutor_id, tutee_id, starts_at, ends_at, location, meeting_link, notes, status, group_id, ics_uid, confirmed_at, confirmation_token, confirmed_notified_at, created_at';
 
-interface Person { id: string; display_name: string | null; username: string | null; role: string; active: boolean }
-interface Contact { profile_id: string; contact_email: string | null; contact_email_verified_at: string | null }
+export interface Person { id: string; display_name: string | null; username: string | null; role: string; active: boolean }
+export interface Contact { profile_id: string; contact_email: string | null; contact_email_verified_at: string | null }
 interface InviteRow {
   id: string; ics_uid: string; recipient_id: string; session_id: string | null; sequence: number;
   method: string | null; content_hash: string | null; status: string; attempts: number; sent_to: string | null;
@@ -33,8 +33,8 @@ interface InviteRow {
 
 export const groupUid = (groupId: string) => 'grp-' + groupId + '@peerprepacademy.com';
 const groupIdOf = (uid: string) => (/^grp-([0-9a-f-]{36})@/i.exec(uid) ?? [])[1] ?? null;
-const nameOf = (p?: Person | null) => (p && (p.display_name || p.username)) || 'someone';
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const nameOf = (p?: Person | null) => (p && (p.display_name || p.username)) || 'someone';
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function sha256(text: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
@@ -122,8 +122,8 @@ const b64 = (text: string) => {
 
 // ---- the mail around them -------------------------------------------------
 
-const wrap = (inner: string) => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1a1a1a;max-width:560px">' + inner + '</div>';
-const btn = (href: string, label: string, primary: boolean) =>
+export const wrap = (inner: string) => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1a1a1a;max-width:560px">' + inner + '</div>';
+export const btn = (href: string, label: string, primary: boolean) =>
   '<a href="' + esc(href) + '" style="display:inline-block;margin:4px 8px 4px 0;padding:10px 16px;text-decoration:none;border-radius:4px;' +
   (primary ? 'background:#1b4a80;color:#fff' : 'border:1px solid #1b4a80;color:#1b4a80') + '">' + esc(label) + '</a>';
 const table = (rows: [string, string, boolean?][]) =>
@@ -137,11 +137,12 @@ interface Occurrence {
   lead: SessionRow;            // the one whose times and link it carries
 }
 
-function eventFacts(occ: Occurrence, people: Map<string, Person>, forTutor: boolean, recipientId: string) {
+// aboutTutee: a parent's copy is about their child, not about them.
+function eventFacts(occ: Occurrence, people: Map<string, Person>, forTutor: boolean, recipientId: string, aboutTutee?: string) {
   const s = occ.lead;
   const tutor = nameOf(people.get(s.tutor_id));
   const live = occ.rows.filter((r) => r.status !== 'cancelled');
-  const tutees = forTutor ? (live.length ? live : occ.rows).map((r) => nameOf(people.get(r.tutee_id))) : [nameOf(people.get(recipientId))];
+  const tutees = forTutor ? (live.length ? live : occ.rows).map((r) => nameOf(people.get(r.tutee_id))) : [nameOf(people.get(aboutTutee ?? recipientId))];
   const tuteeText = tutees.length > 1 ? tutees.join(', ') : tutees[0];
   const link = s.meeting_link && isLink(s.meeting_link) ? s.meeting_link : '';
   const where = link || (s.location ?? '').trim();
@@ -158,21 +159,38 @@ function eventFacts(occ: Occurrence, people: Map<string, Person>, forTutor: bool
 
 // ---- deciding who should have what -----------------------------------------
 
-interface Wanted { recipientId: string; forTutor: boolean; cancel: boolean }
+interface Wanted { recipientId: string; forTutor: boolean; cancel: boolean; aboutTutee?: string }
+
+// A booking request (018) gets no invite until the tutor accepts it.
+export const NOT_YET = new Set(['requested', 'change_requested']);
 
 // For one UID: which recipients should hold the event now, and whether it is
-// live or cancelled. A row's UID is its tutee's event, and the tutor's too
-// when the session is solo; a group's UID is the tutor's one event for the
-// whole occurrence. Anyone holding the event who is no longer wanted gets a
-// CANCEL (a reassigned tutor, a solo that became a group).
-function wantedFor(occ: Occurrence | null): Wanted[] {
+// live or cancelled. A row's UID is its tutee's event, their parents', and the
+// tutor's too when the session is solo; a group's UID is the tutor's one event
+// for the whole occurrence. Anyone holding the event who is no longer wanted
+// gets a CANCEL (a reassigned tutor, a solo that became a group, an unlinked
+// parent).
+function wantedFor(occ: Occurrence | null, parentsOf: Map<string, string[]>): Wanted[] {
   if (!occ) return [];
   const isGroupEvent = !!groupIdOf(occ.uid);
-  const cancelled = occ.rows.every((r) => r.status === 'cancelled');
+  const cancelled = occ.rows.every((r) => r.status === 'cancelled' || NOT_YET.has(r.status));
   if (isGroupEvent) return [{ recipientId: occ.lead.tutor_id, forTutor: true, cancel: cancelled }];
   const r = occ.lead;
   const out: Wanted[] = [{ recipientId: r.tutee_id, forTutor: false, cancel: cancelled }];
+  for (const pid of parentsOf.get(r.tutee_id) ?? []) out.push({ recipientId: pid, forTutor: false, cancel: cancelled, aboutTutee: r.tutee_id });
   if (!r.group_id) out.push({ recipientId: r.tutor_id, forTutor: true, cancel: cancelled });
+  return out;
+}
+
+// tutee id -> their parents' ids.
+export async function parentsOfTutees(admin: SupabaseClient, tuteeIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const ids = [...new Set(tuteeIds.filter(Boolean))];
+  if (!ids.length) return out;
+  const { data, error } = await admin.from('parent_tutees').select('parent_id, tutee_id').in('tutee_id', ids);
+  // A project without 017 has no parents to tell.
+  if (error) return out;
+  for (const r of (data ?? []) as { parent_id: string; tutee_id: string }[]) out.set(r.tutee_id, [...(out.get(r.tutee_id) ?? []), r.parent_id]);
   return out;
 }
 
@@ -211,6 +229,8 @@ export async function reconcile(admin: SupabaseClient, uids: Iterable<string>, f
 
   const personIds = new Set<string>(invites.map((i) => i.recipient_id));
   for (const o of occs.values()) for (const r of o?.rows ?? []) { personIds.add(r.tutor_id); personIds.add(r.tutee_id); }
+  const parentsOf = await parentsOfTutees(admin, [...occs.values()].flatMap((o) => (o?.rows ?? []).map((r) => r.tutee_id)));
+  for (const list of parentsOf.values()) list.forEach((id) => personIds.add(id));
   const ids = [...personIds];
   const [{ data: pRows }, { data: cRows }] = await Promise.all([
     admin.from('profiles').select('id, display_name, username, role, active').in('id', ids),
@@ -222,9 +242,9 @@ export async function reconcile(admin: SupabaseClient, uids: Iterable<string>, f
   let first = true;
   for (const uid of list) {
     const occ = occs.get(uid) ?? null;
-    const wanted = wantedFor(occ);
+    const wanted = wantedFor(occ, parentsOf);
     const held = invites.filter((i) => i.ics_uid === uid);
-    const jobs: { recipientId: string; forTutor: boolean; method: 'REQUEST' | 'CANCEL' }[] = [];
+    const jobs: { recipientId: string; forTutor: boolean; method: 'REQUEST' | 'CANCEL'; aboutTutee?: string }[] = [];
     for (const w of wanted) {
       const had = held.find((i) => i.recipient_id === w.recipientId);
       if (w.cancel) { if (had && had.method === 'REQUEST' && had.status === 'sent') jobs.push({ ...w, method: 'CANCEL' }); }
@@ -232,7 +252,10 @@ export async function reconcile(admin: SupabaseClient, uids: Iterable<string>, f
     }
     for (const h of held) {
       if (wanted.some((w) => w.recipientId === h.recipient_id)) continue;
-      if (h.method === 'REQUEST' && h.status === 'sent') jobs.push({ recipientId: h.recipient_id, forTutor: people.get(h.recipient_id)?.role === 'tutor', method: 'CANCEL' });
+      const role = people.get(h.recipient_id)?.role;
+      if (h.method === 'REQUEST' && h.status === 'sent') {
+        jobs.push({ recipientId: h.recipient_id, forTutor: role === 'tutor', method: 'CANCEL', aboutTutee: role === 'parent' ? occ?.lead.tutee_id : undefined });
+      }
     }
 
     for (const job of jobs) {
@@ -242,7 +265,7 @@ export async function reconcile(admin: SupabaseClient, uids: Iterable<string>, f
       const email = (c?.contact_email ?? '').trim().toLowerCase();
       // A cancellation for a session already deleted still goes, from what
       // the invite row remembers.
-      const facts = occ ? eventFacts(occ, people, job.forTutor, job.recipientId) : null;
+      const facts = occ ? eventFacts(occ, people, job.forTutor, job.recipientId, job.aboutTutee) : null;
       const start = occ?.lead.starts_at ?? '';
       const end = occ?.lead.ends_at ?? '';
       const hash = await sha256(JSON.stringify([job.method, start, end, facts?.summary ?? '', facts?.where ?? '', email]));
@@ -260,7 +283,7 @@ export async function reconcile(admin: SupabaseClient, uids: Iterable<string>, f
       if (!error && (occ && facts || job.method === 'CANCEL')) {
         if (!first) await sleep(SEND_GAP_MS);
         first = false;
-        const res = await sendInvite(admin, job.method, uid, sequence, occ, facts, who!, email, job.forTutor, !!had && had.status === 'sent');
+        const res = await sendInvite(admin, job.method, uid, sequence, occ, facts, who!, email, job.forTutor, !!had && had.status === 'sent', !!job.aboutTutee);
         status = res.ok ? 'sent' : res.skipped ? 'skipped' : 'failed';
         error = res.ok ? null : res.error ?? 'Send failed';
         providerId = res.id ?? null;
@@ -317,6 +340,7 @@ export async function ensureNonce(admin: SupabaseClient, rows: SessionRow[]): Pr
 async function sendInvite(
   admin: SupabaseClient, method: 'REQUEST' | 'CANCEL', uid: string, sequence: number,
   occ: Occurrence | null, facts: ReturnType<typeof eventFacts> | null, who: Person, email: string, forTutor: boolean, update: boolean,
+  forParent = false,
 ) {
   const name = nameOf(who);
   if (!occ || !facts) {
@@ -353,8 +377,10 @@ async function sendInvite(
   if (facts.link) rows.push(['Join', facts.link, true]);
   else if (facts.where) rows.push(['Where', facts.where]);
 
-  const intro = method === 'CANCEL' ? 'This session has been cancelled. Your calendar app will remove it.'
-    : update ? 'This session has changed. The invite below replaces the earlier one.'
+  const kid = facts.tutees[0];
+  const intro = method === 'CANCEL' ? (forParent ? kid + '\u2019s session has been cancelled. ' : 'This session has been cancelled. ') + 'Your calendar app will remove it.'
+    : update ? (forParent ? kid + '\u2019s session has changed.' : 'This session has changed.') + ' The invite below replaces the earlier one.'
+    : forParent ? kid + ' has a Peer Prep session with ' + facts.tutor + '. Add it to your calendar with the invite below.'
     : 'You have a Peer Prep session. Add it to your calendar with the invite below.';
   const buttons = method === 'CANCEL' ? '' : [
     facts.link ? btn(facts.link, 'Join', true) : '',
@@ -386,6 +412,7 @@ async function sendInvite(
 export interface ChangedRow {
   id: string; deleted?: boolean; ics_uid?: string; old_tutor_id?: string; old_group_id?: string | null;
   tutee_id?: string; confirmed?: boolean; reschedule?: boolean;
+  status?: string; old_status?: string; by?: string | null;
 }
 
 export async function uidsFor(admin: SupabaseClient, changed: ChangedRow[]): Promise<{ uids: Set<string>; rows: SessionRow[] }> {
@@ -416,7 +443,8 @@ export async function sendConfirmedNotices(admin: SupabaseClient, rowIds: string
   const due = [...all.values()].filter((r) => r.confirmed_at && !r.confirmed_notified_at && r.status === 'scheduled' && Date.parse(r.starts_at) > Date.now());
   if (!due.length) return 0;
 
-  const ids = [...new Set(due.flatMap((r) => [r.tutor_id, r.tutee_id]))];
+  const parentsOf = await parentsOfTutees(admin, due.map((r) => r.tutee_id));
+  const ids = [...new Set(due.flatMap((r) => [r.tutor_id, r.tutee_id, ...(parentsOf.get(r.tutee_id) ?? [])]))];
   const [{ data: pRows }, { data: cRows }] = await Promise.all([
     admin.from('profiles').select('id, display_name, username, role, active').in('id', ids),
     admin.from('notification_prefs').select('profile_id, contact_email, contact_email_verified_at').in('profile_id', ids),
@@ -430,23 +458,29 @@ export async function sendConfirmedNotices(admin: SupabaseClient, rowIds: string
     const { data: claimed } = await admin.from('sessions').update({ confirmed_notified_at: new Date().toISOString() })
       .eq('id', r.id).is('confirmed_notified_at', null).select('id');
     if (!claimed?.length) continue;
-    const who = people.get(r.tutee_id), c = contacts.get(r.tutee_id);
-    const email = (c?.contact_email ?? '').trim().toLowerCase();
-    if (!who?.active || !email || !c?.contact_email_verified_at || isSyntheticEmail(email)) continue;
     const tutor = nameOf(people.get(r.tutor_id));
+    const kid = nameOf(people.get(r.tutee_id));
     const link = r.meeting_link && isLink(r.meeting_link) ? r.meeting_link : '';
-    const line = 'Confirmed: ' + tutor + ' will see you ' + relDay(r.starts_at) + ' at ' + fmtTime(r.starts_at) + '.';
-    if (!first) await sleep(SEND_GAP_MS);
-    first = false;
-    const res = await sendEmail(email, line,
-      wrap('<p>Hi ' + esc(nameOf(who)) + ',</p><p>' + esc(line) + '</p>' +
-        (link ? '<p>Join link: <a href="' + esc(link) + '">' + esc(link) + '</a></p><p>' + btn(link, 'Join', true) + '</p>'
-          : r.location ? '<p>Where: ' + esc(r.location) + '</p>' : '') +
-        '<p style="font-size:12px;color:#666">' + esc(PORTAL_URL) + '</p>'),
-      'Hi ' + nameOf(who) + ',\n\n' + line + (link ? '\nJoin link: ' + link : r.location ? '\nWhere: ' + r.location : ''),
-      { replyTo: ORGANIZER });
-    if (res.ok) sent++;
-    else console.error('[confirmed notice]', r.id, res.error);
+    // The tutee, then each parent, who hears it about their child.
+    for (const rid of [r.tutee_id, ...(parentsOf.get(r.tutee_id) ?? [])]) {
+      const who = people.get(rid), c = contacts.get(rid);
+      const email = (c?.contact_email ?? '').trim().toLowerCase();
+      if (!who?.active || !email || !c?.contact_email_verified_at || isSyntheticEmail(email)) continue;
+      const line = rid === r.tutee_id
+        ? 'Confirmed: ' + tutor + ' will see you ' + relDay(r.starts_at) + ' at ' + fmtTime(r.starts_at) + '.'
+        : 'Confirmed: ' + tutor + ' will see ' + kid + ' ' + relDay(r.starts_at) + ' at ' + fmtTime(r.starts_at) + '.';
+      if (!first) await sleep(SEND_GAP_MS);
+      first = false;
+      const res = await sendEmail(email, line,
+        wrap('<p>Hi ' + esc(nameOf(who)) + ',</p><p>' + esc(line) + '</p>' +
+          (link ? '<p>Join link: <a href="' + esc(link) + '">' + esc(link) + '</a></p><p>' + btn(link, 'Join', true) + '</p>'
+            : r.location ? '<p>Where: ' + esc(r.location) + '</p>' : '') +
+          '<p style="font-size:12px;color:#666">' + esc(PORTAL_URL) + '</p>'),
+        'Hi ' + nameOf(who) + ',\n\n' + line + (link ? '\nJoin link: ' + link : r.location ? '\nWhere: ' + r.location : ''),
+        { replyTo: ORGANIZER });
+      if (res.ok) sent++;
+      else console.error('[confirmed notice]', r.id, rid, res.error);
+    }
   }
   return sent;
 }

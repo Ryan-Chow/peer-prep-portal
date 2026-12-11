@@ -139,3 +139,47 @@ Tutees keep their own reminder time from Notifications.
    `create-user`, `update-user`, `delete-user`, `cache-image` and
    `send-session-invite` (all through the shared admin check), plus
    `notification-prefs`, `send-reminders` and `complete-setup`.
+
+# Parents (017) and self-service booking (018)
+
+1. In the SQL editor, run `migrations/017_parent_role.sql`, then
+   `migrations/018_self_service_booking.sql`. The root `migration.sql` holds
+   only 018, so run 017 from the folder first. Both are safe to run again.
+   - 017 marks every session log dated before **Sept 23, 2026** as hidden
+     from parents, and every later one visible.
+   - 018 marks existing sessions with a place and no link as in person.
+2. No new secrets. Booking mail and links use the ones from 013/014
+   (`RESEND_API_KEY`, `REMINDER_SIGNING_SECRET`, `PORTAL_URL`, …).
+3. Redeploy every function that shares code with these changes:
+
+   ```sh
+   npx supabase functions deploy send-session-invite --no-verify-jwt
+   npx supabase functions deploy send-reminders      --no-verify-jwt
+   npx supabase functions deploy session-action      --no-verify-jwt
+   npx supabase functions deploy inbound-rsvp        --no-verify-jwt
+   npx supabase functions deploy complete-setup      --no-verify-jwt
+   npx supabase functions deploy create-user
+   npx supabase functions deploy update-user
+   npx supabase functions deploy impersonate
+   npx supabase functions deploy notification-prefs
+   ```
+
+4. Push the site (script versions are `?v=18`).
+
+What changes for people:
+
+- **Parents.** Users tab → **New parent**: name, email, and the children
+  they may see. They get a setup link, pick a PIN, and sign in on the
+  Student tab. They see Home, Calendar, Book, Progress and the tutor's
+  "Parent communication" notes, and receive the same invites, confirmations
+  and reminders as their child.
+- **Booking.** Tutees and parents get **Book a session**. A request holds
+  the slot and emails the tutor Accept / Decline links. Nothing is booked,
+  and no invite goes out, until the tutor accepts. Unanswered requests are
+  cancelled after 48 hours. Per tutor, under Users → Edit tutor → Booking:
+  whether they take bookings, minimum notice (24 h), how far ahead (30 days),
+  session lengths (60 and 90 min) and weekly hours. Requests waiting on a
+  tutor are under Calendar → Requests, where you can answer for them.
+- **Prices.** Book shows "Estimated: $X" from the tutee's hourly rate
+  (Finance → Rates), or "Rate not set" without one. Finance itself is
+  unchanged: the session is priced when it is completed, as before.

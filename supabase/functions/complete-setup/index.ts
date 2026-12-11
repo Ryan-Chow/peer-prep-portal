@@ -8,7 +8,7 @@
 //                                   pin_set, retires the link. A tutor must
 //                                   give a contact email; a new one is
 //                                   verified by a one-tap link afterwards
-//   { action: 'forgot', identifier } a tutee's email or a tutor's username:
+//   { action: 'forgot', identifier } a tutee's or parent's email, or a tutor's username:
 //                                   mails a fresh link if the account exists,
 //                                   and answers the same either way
 //
@@ -74,7 +74,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!found) return json({ error: token ? 'This setup link is not valid. It may already have been used: try signing in, or use "Forgot PIN".' : 'Nothing to set up for this account.' }, 404);
   const p = found;
   if (!p.active) return json({ error: 'This account has been deactivated. Ask the coordinator.' }, 403);
-  if (p.role !== 'tutor' && p.role !== 'tutee') return json({ error: 'Admin accounts use a password, not a PIN.' }, 400);
+  if (p.role !== 'tutor' && p.role !== 'tutee' && p.role !== 'parent') return json({ error: 'Admin accounts use a password, not a PIN.' }, 400);
 
   const { data: prefs } = await admin.from('notification_prefs')
     .select('contact_email, contact_email_verified_at, pending_email, phone').eq('profile_id', p.id).maybeSingle();
@@ -163,7 +163,7 @@ async function forgot(admin: Admin, identifier: string): Promise<Response> {
   try {
     const q = admin.from('profiles').select('id, role, display_name, username, email, active, setup_sent_at');
     const { data } = id.includes('@')
-      ? await q.eq('email', id).eq('role', 'tutee').maybeSingle()
+      ? await q.eq('email', id).in('role', ['tutee', 'parent']).maybeSingle()
       : await q.eq('username', id).eq('role', 'tutor').maybeSingle();
     if (data && data.active && !(data.setup_sent_at && Date.now() - Date.parse(data.setup_sent_at) < 60000)) {
       const to = await setupAddress(admin, data as SetupProfile);

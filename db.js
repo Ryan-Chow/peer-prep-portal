@@ -51,12 +51,21 @@
     modules: new Map(),     // id -> UI module (with .problems)
     assignments: new Map(), // id -> UI assignment
     links: [],              // { tutor_id, tutee_id }
+    // 017. { parent_id, tutee_id }: every link for an admin, a parent's own.
+    plinks: [],
+    // Parent only (017): rows of parent_session_log_view and
+    // parent_assignment_progress, and { id, tuteeId, resolved } per error
+    // log entry, for the count.
+    plogs: new Map(),
+    pprogress: new Map(),
+    perrors: [],
     subs: new Map(),        // "tuteeId:problemId" -> { answer, correct }
     errors: new Map(),      // id -> UI error log entry
     sprofiles: new Map(),   // tuteeId -> UI student profile (intake sheet)
     logs: new Map(),        // id -> UI session log
     sessions: new Map(),    // id -> UI calendar session
     avail: new Map(),       // id -> UI availability block
+    bookingCfg: new Map(),  // tutor id -> booking settings (admin only)
     // Admin only. `loaded` stays false (with `error`) on a project without
     // migration 012, so the Finance tab can say why it is empty.
     fin: newFin(),
@@ -100,10 +109,11 @@
     S.meId = null;
     S.users.clear(); S.modules.clear(); S.assignments.clear(); S.subs.clear();
     S.errors.clear(); S.sprofiles.clear(); S.logs.clear();
-    S.sessions.clear(); S.avail.clear();
+    S.sessions.clear(); S.avail.clear(); S.bookingCfg.clear();
     S.fin = newFin();
     S.rem = newRem();
     S.links = [];
+    S.plinks = []; S.plogs.clear(); S.pprogress.clear(); S.perrors = [];
     S.loaded = false;
   }
 
@@ -253,7 +263,7 @@
   // it lives on the profile — so only the grade half of "STUDENT NAME & GRADE"
   // has a column.
   const text = (v) => (v == null ? '' : String(v));
-  const SESSION_STATUSES = ['scheduled', 'completed', 'cancelled', 'no_show', 'needs_reschedule'];
+  const SESSION_STATUSES = ['scheduled', 'completed', 'cancelled', 'no_show', 'needs_reschedule', 'requested', 'change_requested'];
   const SESSION_ORDER = ['starts_at', 'id'];
 
   function putStudentProfile(row) {
@@ -291,6 +301,8 @@
       parentCommunication: text(row.parent_communication),
       paymentStatus: text(row.payment_status),
       status: row.status === 'submitted' ? 'submitted' : 'draft',
+      // 017: submitted ones with this set show on the parent's Sessions tab.
+      parentVisible: !!row.parent_visible,
       // The calendar session this sheet was written for, or '' for a sheet
       // logged from My Students or written before the calendar existed.
       sessionId: row.session_id || '',
@@ -324,7 +336,17 @@
       confirmedBy: row.confirmed_by || '',
       confirmRequestedAt: row.confirm_requested_at ? Date.parse(row.confirm_requested_at) : null,
       escalatedAt: row.escalated_at ? Date.parse(row.escalated_at) : null,
-      inviteSentAt: row.invite_sent_at ? Date.parse(row.invite_sent_at) : null
+      inviteSentAt: row.invite_sent_at ? Date.parse(row.invite_sent_at) : null,
+      // 018: booking requests. Only the server writes these, through the
+      // status a client moves the row to (sessions_booking_guard).
+      mode: row.mode === 'in_person' ? 'in_person' : 'zoom',
+      requestedBy: row.requested_by || '',
+      requestedAt: msOrNull(row.requested_at),
+      awaitingSince: msOrNull(row.awaiting_since),
+      changeNote: text(row.change_note),
+      proposedStart: msOrNull(row.proposed_starts_at),
+      proposedEnd: msOrNull(row.proposed_ends_at),
+      estimatedCents: row.estimated_cents == null ? null : Number(row.estimated_cents)
     });
   }
 
@@ -466,6 +488,46 @@
     avail.forEach(putAvailability);
   }
 
+  // A parent (017) reads through three views and a few policies, never the
+  // tables behind a tutor's screens: names from parent_people, the session
+  // logs' parent-facing columns from parent_session_log_view, and scores from
+  // parent_assignment_progress.
+  async function loadParent(id) {
+    const linkRes = await sb.from('parent_tutees').select('*').eq('parent_id', id);
+    S.plinks = rows(linkRes, 'parent_tutees');
+    const kids = S.plinks.map((l) => l.tutee_id);
+    if (!kids.length) return;
+    const [people, asg, sessions, progress, errs, logs] = await Promise.all([
+      allRows('parent_people'),
+      allRows('assignments', { filter: (q) => q.in('tutee_id', kids) }),
+      allRows('sessions', { order: SESSION_ORDER, filter: (q) => q.in('tutee_id', kids) }),
+      allRows('parent_assignment_progress'),
+      allRows('error_log_entries', { filter: (q) => q.in('tutee_id', kids) }),
+      allRows('parent_session_log_view', { order: ['session_date', 'id'] })
+    ]);
+    people.forEach((p) => {
+      putUser({ id: p.id, role: p.role, display_name: p.display_name, active: p.active });
+      if (p.role === 'tutee' && p.tutor_id) S.links.push({ tutor_id: p.tutor_id, tutee_id: p.id });
+    });
+    const moduleIds = Array.from(new Set(asg.map((a) => a.module_id)));
+    const mods = moduleIds.length ? rows(await sb.from('modules').select('id, title, subject, slug, created_at').in('id', moduleIds), 'modules') : [];
+    mods.forEach(putModule);
+    asg.forEach(putAssignment);
+    sessions.forEach(putSession);
+    progress.forEach((r) => S.pprogress.set(r.id, {
+      id: r.id, tuteeId: r.tutee_id, moduleId: r.module_id, title: text(r.title), subject: text(r.subject),
+      due: r.due_date || '', createdAt: msOrNull(r.created_at),
+      total: Number(r.total) || 0, answered: Number(r.answered) || 0, correct: Number(r.correct) || 0,
+      lastActivity: msOrNull(r.last_activity)
+    }));
+    S.perrors = errs.map((e) => ({ id: e.id, tuteeId: e.tutee_id, resolved: !!e.resolved }));
+    logs.forEach((r) => S.plogs.set(r.id, {
+      id: r.id, tuteeId: r.tutee_id, tutorName: text(r.tutor_name), sessionDate: text(r.session_date),
+      parentCommunication: text(r.parent_communication),
+      progressRating: r.progress_rating == null ? null : Number(r.progress_rating)
+    }));
+  }
+
   async function loadAdmin() {
     // Every one of these is the whole table, unfiltered.
     const [profs, links, mods, probs, asg, subs, errors, sprofs, logs, sessions, avail] = await Promise.all([
@@ -483,6 +545,10 @@
       allRows('sessions', { order: SESSION_ORDER }),
       allRows('tutor_availability')
     ]);
+    // Quietly empty on a project without 017.
+    S.plinks = await allRows('parent_tutees', { order: ['parent_id', 'tutee_id'] }).catch(() => []);
+    // Quietly empty without 018.
+    (await allRows('tutor_booking_settings', { order: ['tutor_id'] }).catch(() => [])).forEach(putBookingCfg);
 
     profs.forEach(putUser);
     S.links = links;
@@ -529,7 +595,8 @@
 
       if (profRes.data.role === 'tutee') await loadTutee(user.id);
       else if (profRes.data.role === 'tutor') await loadTutor(user.id);
-      else { await loadAdmin(); await loadFinance(); }
+      else if (profRes.data.role === 'parent') await loadParent(user.id);
+      else if (profRes.data.role === 'admin') { await loadAdmin(); await loadFinance(); }
       await loadReminders();
 
       S.loaded = true;
@@ -1262,7 +1329,7 @@
   // No PIN: the person chooses their own through the setup link. Resolves to
   // { id, setup_link, emailed_to, warning }.
   async function createUser(u) {
-    const kind = dbRole(u.role) === 'tutor' ? 'tutor' : 'tutee';
+    const kind = dbRole(u.role) === 'tutor' ? 'tutor' : u.role === 'parent' ? 'parent' : 'tutee';
     const body = { kind: kind, display_name: u.name };
     if (kind === 'tutor') {
       body.username = u.username;
@@ -1270,7 +1337,8 @@
       if (u.meetingLink) body.default_meeting_link = u.meetingLink;
     } else {
       body.email = u.email;
-      if (u.tutorId) body.tutor_id = u.tutorId;
+      if (kind === 'tutee' && u.tutorId) body.tutor_id = u.tutorId;
+      if (kind === 'parent' && u.tuteeIds && u.tuteeIds.length) body.tutee_ids = u.tuteeIds;
     }
 
     const out = await callFn('create-user', body, 'Could not create the account');
@@ -1295,6 +1363,32 @@
     const u = S.users.get(userId);
     if (u && out.expires) { u.setupExpires = Date.parse(out.expires); notify(); }
     return out.setup_link;
+  }
+
+  // Admin: parent links (017), written straight to parent_tutees, which only
+  // an admin may write. pairs: [{ parentId, tuteeId }]. Optimistic.
+  async function linkParents(pairs) {
+    const add = (pairs || []).filter((p) => p.parentId && p.tuteeId &&
+      !S.plinks.some((l) => l.parent_id === p.parentId && l.tutee_id === p.tuteeId));
+    if (!add.length) return 0;
+    const rowsIn = add.map((p) => ({ parent_id: p.parentId, tutee_id: p.tuteeId }));
+    S.plinks = S.plinks.concat(rowsIn);
+    notify();
+    const { error } = await sb.from('parent_tutees').upsert(rowsIn, { onConflict: 'parent_id,tutee_id', ignoreDuplicates: true });
+    if (error) {
+      S.plinks = S.plinks.filter((l) => !rowsIn.includes(l));
+      notify();
+      throw fail('linkParents', error);
+    }
+    return add.length;
+  }
+
+  async function unlinkParent(parentId, tuteeId) {
+    const was = S.plinks;
+    S.plinks = S.plinks.filter((l) => !(l.parent_id === parentId && l.tutee_id === tuteeId));
+    notify();
+    const { error } = await sb.from('parent_tutees').delete().eq('parent_id', parentId).eq('tutee_id', tuteeId);
+    if (error) { S.plinks = was; notify(); throw fail('unlinkParent', error); }
   }
 
   // patch: any of { name, email, username, tutorId, tuteeIds, contactEmail,
@@ -2101,6 +2195,124 @@
     if (error) { S.avail.set(id, b); notify(); throw fail('removeAvailability', error); }
   }
 
+  // ---- booking (018) -------------------------------------------------------
+
+  // What the booking screen needs for one tutee: per tutor, the settings,
+  // weekly availability and busy ranges (no names), and the hourly rate.
+  // Read fresh each time; null when the caller may not book for them.
+  async function bookingOptions(tuteeId) {
+    const { data, error } = await sb.rpc('booking_options', { p_tutee: tuteeId });
+    if (error) throw fail('bookingOptions', error);
+    if (!data) return null;
+    return {
+      hourlyCents: data.hourly_cents == null ? null : Number(data.hourly_cents),
+      tutors: (data.tutors || []).map((t) => ({
+        id: t.tutor_id, name: text(t.name) || 'Tutor', bookable: t.bookable !== false,
+        minNoticeHours: Number(t.min_notice_hours), maxDaysAhead: Number(t.max_days_ahead),
+        durations: (t.allowed_durations || []).map(Number).sort((a, b) => a - b),
+        availability: (t.availability || []).map((b) => ({ weekday: Number(b.weekday), start: b.start, end: b.end })),
+        busy: (t.busy || []).map((b) => ({ start: Date.parse(b.s), end: Date.parse(b.e) }))
+      }))
+    };
+  }
+
+  // A rough price the moment a slot is picked; the server works out the
+  // stored estimate itself, at the rate in force on the session's day.
+  const estimateCents = (hourlyCents, minutes) => (hourlyCents == null ? null : Math.round(hourlyCents * minutes / 60));
+
+  const BOOKING_ERRORS = {
+    '23P01': 'That time was just taken. Pick another.',
+    '42501': 'You can’t book for that student.'
+  };
+  function bookingFail(where, error) {
+    const msg = BOOKING_ERRORS[error && error.code] || (error && error.code === '22023' && error.message) || null;
+    return msg ? Object.assign(new Error(msg), { code: error.code }) : fail(where, error);
+  }
+
+  // spec: { tutorId, tuteeId, start, end, mode: 'zoom' | 'in_person', location, note }
+  async function requestSession(spec) {
+    const row = {
+      id: uuid(), tutor_id: spec.tutorId, tutee_id: spec.tuteeId,
+      starts_at: new Date(spec.start).toISOString(), ends_at: new Date(spec.end).toISOString(),
+      status: 'requested', mode: spec.mode === 'in_person' ? 'in_person' : 'zoom',
+      location: spec.mode === 'in_person' ? orNull(spec.location) : null, notes: orNull(spec.note)
+    };
+    const { data, error } = await sb.from('sessions').insert(row).select('*').single();
+    if (error) throw bookingFail('requestSession', error);
+    putSession(data || row);
+    notify();
+    return S.sessions.get(row.id);
+  }
+
+  // Every answer to a request is a status change; the trigger does the rest
+  // (moves the time, attaches the link, stamps the clock).
+  //   tutor:  accept | propose {start, end, note} | decline {note}
+  //   booker: cancel | acceptProposal | declineProposal {note}
+  // Admins may do any of them.
+  const ANSWERS = {
+    accept: () => ({ status: 'scheduled' }),
+    propose: (x) => ({ status: 'change_requested', proposed_starts_at: new Date(x.start).toISOString(), proposed_ends_at: new Date(x.end).toISOString(), change_note: orNull(x.note) }),
+    decline: (x) => ({ status: 'cancelled', change_note: orNull(x.note) }),
+    cancel: () => ({ status: 'cancelled' }),
+    acceptProposal: () => ({ status: 'scheduled' }),
+    declineProposal: (x) => ({ status: 'requested', change_note: orNull(x.note) })
+  };
+  async function answerRequest(id, action, extra) {
+    const make = ANSWERS[action];
+    const s = S.sessions.get(id);
+    if (!make || !s) throw fail('answerRequest', { message: 'That request is no longer on the calendar.' });
+    const { data, error } = await sb.from('sessions').update(make(extra || {})).eq('id', id).select('*');
+    if (error) throw bookingFail('answerRequest', error);
+    if (!data || !data.length) {
+      throw Object.assign(new Error('Someone already answered this request. Reload to see where it stands.'), { stale: true });
+    }
+    putSession(data[0]);
+    notify();
+    const meRow = S.users.get(S.meId);
+    if (meRow && meRow.role === 'admin' && data[0].status === 'scheduled') financeTouched();
+    return S.sessions.get(id);
+  }
+
+  const PENDING = ['requested', 'change_requested'];
+  // Open requests: a tutor's own, a tutee's or parent's family's, or all of
+  // them for an admin. Soonest first.
+  const openRequests = (filter) => Array.from(S.sessions.values())
+    .filter((s) => PENDING.indexOf(s.status) >= 0 && (!filter || filter(s)))
+    .sort((a, b) => a.start - b.start);
+
+  // Booking settings, admin only. Missing row → the defaults.
+  const BOOKING_DEFAULTS = { bookable: true, minNoticeHours: 24, maxDaysAhead: 30, durations: [60, 90] };
+  const bookingSettingsOf = (tutorId) => Object.assign({}, BOOKING_DEFAULTS, S.bookingCfg.get(tutorId) || {});
+  async function saveBookingSettings(tutorId, cfg) {
+    const durations = Array.from(new Set((cfg.durations || []).map(Number).filter((n) => n >= 15 && n <= 240))).sort((a, b) => a - b);
+    if (!durations.length) throw fail('saveBookingSettings', { message: 'Allow at least one session length.' });
+    const next = {
+      bookable: !!cfg.bookable,
+      minNoticeHours: Math.max(0, Math.min(336, Math.round(Number(cfg.minNoticeHours) || 0))),
+      maxDaysAhead: Math.max(1, Math.min(180, Math.round(Number(cfg.maxDaysAhead) || 1))),
+      durations: durations
+    };
+    const before = S.bookingCfg.get(tutorId);
+    S.bookingCfg.set(tutorId, next);
+    notify();
+    const { error } = await sb.from('tutor_booking_settings').upsert({
+      tutor_id: tutorId, bookable: next.bookable, min_notice_hours: next.minNoticeHours,
+      max_days_ahead: next.maxDaysAhead, allowed_durations: next.durations
+    });
+    if (error) {
+      if (before) S.bookingCfg.set(tutorId, before); else S.bookingCfg.delete(tutorId);
+      notify();
+      throw fail('saveBookingSettings', error);
+    }
+    return next;
+  }
+  function putBookingCfg(r) {
+    S.bookingCfg.set(r.tutor_id, {
+      bookable: r.bookable !== false, minNoticeHours: Number(r.min_notice_hours), maxDaysAhead: Number(r.max_days_ahead),
+      durations: (r.allowed_durations || []).map(Number).sort((a, b) => a - b)
+    });
+  }
+
   // null when the tutor has set no availability at all — nothing to compare
   // against, which is not the same as "unavailable". Otherwise true only when
   // one block on that weekday covers the whole session.
@@ -2843,6 +3055,17 @@
       return (link && S.users.get(link.tutor_id)) || null;
     },
     createUser: createUser,
+    // 017. Parents and their children.
+    getParentsOf: (tuteeId) => S.plinks.filter((l) => l.tutee_id === tuteeId).map((l) => S.users.get(l.parent_id)).filter(Boolean),
+    getKidsOf: (parentId) => S.plinks.filter((l) => l.parent_id === parentId).map((l) => S.users.get(l.tutee_id)).filter(Boolean)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    linkParents: linkParents,
+    unlinkParent: unlinkParent,
+    // Parent only: the parent-facing session notes, newest first.
+    parentLogs: (tuteeId) => Array.from(S.plogs.values()).filter((l) => l.tuteeId === tuteeId)
+      .sort((a, b) => b.sessionDate.localeCompare(a.sessionDate) || a.id.localeCompare(b.id)),
+    parentProgress: (tuteeId) => Array.from(S.pprogress.values()).filter((r) => r.tuteeId === tuteeId),
+    unresolvedErrors: (tuteeId) => S.perrors.filter((e) => e.tuteeId === tuteeId && !e.resolved).length,
     sendSetup: sendSetup,
     setupLink: setupLink,
     updateMyMeetingLink: updateMyMeetingLink,
@@ -2969,6 +3192,17 @@
       leadChoices: LEAD_CHOICES
     },
 
+    booking: {
+      options: bookingOptions,
+      estimate: estimateCents,
+      request: requestSession,
+      answer: answerRequest,
+      open: openRequests,
+      isPending: (s) => !!s && PENDING.indexOf(s.status) >= 0,
+      settingsOf: bookingSettingsOf,
+      saveSettings: saveBookingSettings
+    },
+
     getAvailability: availabilityOf,
     addAvailability: addAvailability,
     removeAvailability: removeAvailability,
@@ -2993,7 +3227,7 @@
     if (window.ppaViewAs) throw new Error('Leave View as first.');
     const out = await callFn('impersonate', { user_id: userId }, 'Could not start View as');
     const me = S.meId && S.users.get(S.meId);
-    const people = Array.from(S.users.values()).filter((u) => u.active && (u.role === 'tutor' || u.role === 'student'))
+    const people = Array.from(S.users.values()).filter((u) => u.active && (u.role === 'tutor' || u.role === 'student' || u.role === 'parent'))
       .map((u) => ({ id: u.id, name: u.name, role: u.role })).sort((a, b) => a.name.localeCompare(b.name));
     sessionStorage.setItem('ppa-view-as', JSON.stringify({
       token: out.token, exp: Date.parse(out.expires_at), user: out.user,
@@ -3020,10 +3254,11 @@
     const refuse = () => Promise.reject(Object.assign(new Error('Read-only in view-as mode.'), { viewAs: true }));
     ['createModule', 'updateModule', 'saveProblem', 'deleteProblem', 'setProblemsFlagged', 'rescanFigures', 'deleteProblems', 'deleteModule',
       'assignModule', 'unassign', 'submitAnswer', 'createUser', 'sendSetup', 'setupLink', 'updateMyMeetingLink', 'backfillMeetingLink',
-      'linkStudent', 'updateUser', 'setUserActive', 'deleteUser', 'updateMyName', 'cacheImage', 'uploadImage', 'addErrorEntry',
+      'linkStudent', 'linkParents', 'unlinkParent', 'updateUser', 'setUserActive', 'deleteUser', 'updateMyName', 'cacheImage', 'uploadImage', 'addErrorEntry',
       'saveErrorComment', 'setErrorResolved', 'deleteErrorEntry', 'saveStudentProfile', 'saveSessionLog', 'deleteSessionLog',
       'createSessions', 'updateSessions', 'setSessionStatus', 'confirmSession', 'requestReschedule', 'moveSession', 'deleteSession',
       'addAvailability', 'removeAvailability'].forEach((k) => { if (typeof window.db[k] === 'function') window.db[k] = refuse; });
+    ['request', 'answer', 'saveSettings'].forEach((k) => { window.db.booking[k] = refuse; });
     ['savePrefs', 'requestVerification', 'cancelPendingEmail', 'sendTest', 'resendInvite', 'saveSchedule', 'resend', 'runNow']
       .forEach((k) => { if (typeof window.db.reminders[k] === 'function') window.db.reminders[k] = refuse; });
     const describeLink = window.db.reminders.linkAction;

@@ -5,9 +5,13 @@
 // setup link (#setup=<token>, handled by complete-setup).
 //
 //   { kind, display_name, username | email, contact_email?, tutor_id?,
-//     default_meeting_link? }        create; the link is emailed when there
+//     default_meeting_link?, tutee_ids? }
+//                                    create; the link is emailed when there
 //                                    is an address for it, and returned
-//                                    either way so it can be copied
+//                                    either way so it can be copied. kind is
+//                                    tutor, tutee or parent; a parent signs
+//                                    in with their email like a tutee, and
+//                                    tutee_ids links their children
 //   { action: 'send_setup', user_id, reset? }
 //                                    email a fresh link ("Resend invite", or
 //                                    "Reset PIN" with reset: true)
@@ -33,7 +37,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (body.action === 'send_setup' || body.action === 'setup_link') {
     const target = await loadTarget(admin, callerId, body.user_id);
     if (target instanceof Response) return target;
-    if (target.role !== 'tutor' && target.role !== 'tutee') return json({ error: 'Only tutors and tutees sign in with a PIN.' }, 400);
+    if (target.role !== 'tutor' && target.role !== 'tutee' && target.role !== 'parent') return json({ error: 'Only tutors, tutees and parents sign in with a PIN.' }, 400);
     if (!target.active) return json({ error: 'That account is deactivated. Reactivate it first.' }, 400);
     const p = target as SetupProfile;
     if (body.action === 'setup_link') {
@@ -44,7 +48,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!to) {
       return json({ error: p.role === 'tutor'
         ? 'This tutor has no confirmed contact email, so there is nowhere to send it. Use Copy setup link and text it to them.'
-        : 'This tutee has no email address to send it to.' }, 400);
+        : 'This account has no email address to send it to.' }, 400);
     }
     const reset = body.reset === true;
     const { link, expires } = await mintSetupLink(admin, p.id, reset ? RESET_TTL_MS : WELCOME_TTL_MS);
@@ -55,7 +59,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const kind = body.kind;
   const displayName = String(body.display_name ?? '').trim();
-  if (kind !== 'tutor' && kind !== 'tutee') return json({ error: 'kind must be "tutor" or "tutee".' }, 400);
+  if (kind !== 'tutor' && kind !== 'tutee' && kind !== 'parent') return json({ error: 'kind must be "tutor", "tutee" or "parent".' }, 400);
   if (!displayName) return json({ error: 'A display name is required.' }, 400);
   if (displayName.length > 80) return json({ error: 'Keep the name under 80 characters.' }, 400);
 
@@ -86,6 +90,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!EMAIL_RE.test(email)) return json({ error: 'A valid email is required: it is how they sign in and where their invite goes.' }, 400);
   }
   if (body.tutor_id !== undefined && body.tutor_id !== '' && !isUuid(body.tutor_id)) return json({ error: 'That tutor id is not valid.' }, 400);
+
+  // A parent's children, checked before the account exists so a bad list
+  // creates nothing.
+  let kids: string[] = [];
+  if (kind === 'parent' && body.tutee_ids !== undefined) {
+    if (!Array.isArray(body.tutee_ids) || !body.tutee_ids.every(isUuid)) return json({ error: 'tutee_ids must be a list of ids.' }, 400);
+    kids = Array.from(new Set(body.tutee_ids as string[]));
+    if (kids.length) {
+      const { data: rows, error } = await admin.from('profiles').select('id, role').in('id', kids);
+      if (error) return json({ error: 'Could not check those tutees.' }, 500);
+      if ((rows ?? []).length !== kids.length || (rows ?? []).some((r) => r.role !== 'tutee')) {
+        return json({ error: 'Every id in tutee_ids must be a tutee.' }, 400);
+      }
+    }
+  }
 
   // email_confirm skips Supabase's own verification mail: the admin vouched
   // for the address, and the setup link below is the welcome.
@@ -118,6 +137,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (meetingLink) {
     const { error } = await admin.from('profiles').update({ default_meeting_link: meetingLink }).eq('id', id);
     if (error) warnings.push('the meeting link did not save: ' + error.message);
+  }
+  if (kids.length) {
+    const { error } = await admin.from('parent_tutees').insert(kids.map((tutee_id) => ({ parent_id: id, tutee_id })));
+    if (error) warnings.push('linking their children failed: ' + error.message);
   }
   if (kind === 'tutee' && body.tutor_id) {
     const { error } = await admin.from('tutor_tutees').insert({ tutor_id: body.tutor_id, tutee_id: id });

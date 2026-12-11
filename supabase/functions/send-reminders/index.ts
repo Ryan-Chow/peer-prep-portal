@@ -83,7 +83,8 @@ async function deliverOne(admin: SupabaseClient, r: Reminder, s: Session | undef
     forTutor,
     recipientName: nameOf(who),
     tutorName: nameOf(people.get(s.tutor_id)),
-    tuteeNames: forTutor ? (coming.length ? coming : [s]).map((m) => nameOf(people.get(m.tutee_id))) : [nameOf(who)],
+    tuteeNames: forTutor ? (coming.length ? coming : [s]).map((m) => nameOf(people.get(m.tutee_id))) : [nameOf(who.role === 'parent' ? people.get(s.tutee_id) : who)],
+    forChild: who.role === 'parent' ? nameOf(people.get(s.tutee_id)) : undefined,
     startsAt: s.starts_at, endsAt: s.ends_at, location: join || (s.location ?? ''),
     joinLink: join || undefined,
     leadMin: leadFor(r, s, now),
@@ -291,6 +292,9 @@ async function inviteSweep(admin: SupabaseClient) {
 async function run(admin: SupabaseClient, source: string) {
   const now = new Date();
   const started = now.toISOString();
+  // Booking requests nobody answered (018). The webhook emails the booker.
+  const expire = await admin.rpc('booking_expire', { p_now: started });
+  if (expire.error && !/booking_expire/.test(expire.error.message)) console.error('[booking_expire]', expire.error.message);
   const sync = await admin.rpc('reminders_sync', { p_now: started });
   if (sync.error) throw new Error('reminders_sync: ' + sync.error.message);
   const claim = await admin.rpc('reminders_claim', { p_now: started, p_limit: 100 });
@@ -305,7 +309,7 @@ async function run(admin: SupabaseClient, source: string) {
   try { invites = await inviteSweep(admin); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
   const summary = {
     at: started, finished_at: new Date().toISOString(), source, queued: Number(sync.data) || 0, claimed: claimed.length, ...tally,
-    escalated, invites, problems: problems.length ? problems : undefined,
+    escalated, invites, expired: Number(expire.data) || 0, problems: problems.length ? problems : undefined,
   };
   const { error } = await admin.from('reminder_settings').upsert({ key: 'last_run', value: summary, updated_at: summary.finished_at });
   if (error) console.error('[send-reminders] could not record the run', error.message);
@@ -330,7 +334,7 @@ async function testSend(admin: SupabaseClient, me: Person) {
   }
   await admin.from('notification_prefs').update({ last_test_at: new Date().toISOString() }).eq('profile_id', me.id);
 
-  const forTutor = me.role !== 'tutee';
+  const forTutor = me.role === 'tutor' || me.role === 'admin';
   const lead = prefs?.reminder_lead_min ?? 60;
   const start = new Date(Date.now() + lead * 60000);
   start.setMinutes(Math.ceil(start.getMinutes() / 15) * 15, 0, 0);

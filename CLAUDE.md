@@ -112,12 +112,11 @@ its inner row, from the left, so it cannot clip. A new tab is one entry in
   `session_logs.tutor_id` is SET NULL and `tutor_name` (a trigger keeps it
   current, and `delete-user` refreshes it first) keeps the author's name.
   `user_delete_counts()` feeds the confirmation dialog.
-- Self-service is a tutor's own `display_name` and nothing else. The
-  `profiles` UPDATE policy is tutor-only, and `authenticated` has a column
-  grant on `display_name` alone. Admins write other columns through the Edge
+- Self-service is a tutor's or parent's own `display_name` and nothing else.
+  The `profiles` UPDATE policy covers those two roles, `authenticated` has a
+  column grant on `display_name` alone, and `profiles_parent_guard` stops a
+  parent setting a meeting link. Admins write other columns through the Edge
   Functions.
-- No parent role exists yet. The Users-tab row actions and both functions are
-  role-generic, so one is a listing away.
 
 ## Module / problem viewer modes
 
@@ -175,8 +174,9 @@ the one place local wall-clock times become instants, so a weekly 4pm stays
   message.
 - **RLS:** a tutor *reads* every session with their `tutor_id`, including
   sessions with tutees since reassigned, because the constraint still counts
-  those. They *write* only for current tutees. Tutees read their own. Admins
-  have full access. No parent role exists yet.
+  those. They *write* only for current tutees. Tutees read their own, parents
+  their children's (017). Admins have full access. Tutees and parents write
+  only booking requests (see Booking).
 - **Availability** (`tutor_availability`, weekday 0 = Sunday, wall-clock
   times) is advice only. It hatches the week grid and greys time options, and
   never blocks a booking.
@@ -218,14 +218,14 @@ Migration 012. Money is **integer cents** everywhere; `db.finance.parseMoney()`
 - Admin session writes call `financeTouched()`, which rereads
   `session_finance`; the tab also reloads on entry, for sessions tutors
   completed elsewhere.
-- No tutee, tutor or parent visibility yet.
+- No tutee, tutor or parent visibility. A booking's `estimated_cents` (018) is
+  the only price a family sees, and it is not a finance record.
 
 ## Reminders
 
 Migration 013. Email (Resend) and SMS (Twilio) a set time before each
-scheduled session, to the tutor and the tutee. No parent role exists yet, so
-parents get nothing; recipients are worked out per session row, so a parent
-would be one more recipient in `reminders_sync()` and `deliverOne()`.
+scheduled session, to the tutor, the tutee and each linked parent (017: the
+tutee-style reminder, about their child, once per occurrence).
 
 - **Where reminders go:** `notification_prefs` (one row per account, made by
   the `profiles_make_prefs` trigger), *not* columns on `profiles`. RLS lets a
@@ -275,7 +275,7 @@ would be one more recipient in `reminders_sync()` and `deliverOne()`.
 
 ## Invites, confirmations, RSVPs
 
-Migration 014. Recipients are the tutor and the tutee only.
+Migration 014. Recipients are the tutor, the tutee and (017) the tutee's parents.
 
 - **Meeting link:** `sessions.meeting_link`, plus the tutor's
   `profiles.default_meeting_link`. The `sessions_invite_fields` trigger
@@ -416,6 +416,81 @@ logged to `impersonation_log`.
   token (`viewAsClaim()` in `_shared/admin.ts`).
 - **A new table needs** both the policies and the trigger: re-run the DO
   block at the end of 016.
+
+## Parents
+
+Migration 017. A parent is linked to one or more tutees in `parent_tutees`
+(many-to-many, admin-written). They sign in on the Student tab with email and
+PIN, and are created by `create-user` with `kind: 'parent'` and `tutee_ids`
+(setup-link flow, like a tutee).
+
+- **Reads:** their children's assignments, submissions, error-log entries,
+  sessions and RSVPs, and the titles of modules assigned to them, through
+  `is_my_kid()` / `is_my_kid_session()` / `is_kid_module()` policies. Nothing
+  from `session_logs`, `student_profiles`, `tutor_tutees`, problems or any
+  finance table.
+- **Owner views** that filter by role themselves (security_invoker would
+  need table access a parent must not have):
+  - `parent_people`: names of their children and the children's tutors, and
+    nothing else from `profiles`.
+  - `parent_assignment_progress`: counts per assignment, no problem content.
+  - `parent_session_log_view`: id, tutee_id, tutor_name, session_date,
+    parent_communication, progress_rating, for submitted sheets with
+    `parent_visible`.
+- **`session_logs.parent_visible`:** the trigger keeps it false before
+  `2026-09-23` (`Component.PARENT_LOGS_FROM`), true on insert from that date,
+  and only an admin may turn a later one off. The log form says so under
+  Progress and Parent communication; staff lists show a "Parent visible"
+  badge.
+- **Portal:** Home (kid switcher when there's more than one child), Calendar
+  (read-only), Book, Progress, Sessions. `Component.PARENT_ROUTES` is the
+  whole list; anything else lands on Home.
+- **Mail:** invites (the child's UID, the parent as sole attendee), the
+  "Confirmed" note, cancellations and reminders. `inbound-rsvp` matches a
+  parent's reply; a DECLINED alerts the admins. `parentsOfTutees()` in
+  `_shared/invites.ts` returns nothing on a project without 017.
+- **Users tab:** New parent card, Parents table with Kids chips, Parents
+  chips and +Link on tutee rows, and the Link parents dialog.
+
+## Booking
+
+Migration 018. A tutee, or a parent for a child, requests a session with the
+tutee's tutor from Book.
+
+- **Statuses:** `requested` → `scheduled` (tutor accepts), `change_requested`
+  (tutor proposes `proposed_starts_at`/`_ends_at` + `change_note`; the booker
+  accepts, which moves the session, or declines, back to `requested`), or
+  `cancelled` (declined, withdrawn, or `change_note = 'expired'`). A request
+  holds its slot under the overlap constraint.
+- **`sessions_booking_guard`** is the only place transitions are decided. For
+  a non-admin client it rejects any other move, copies the old row over
+  everything but the status (and the proposal/note where allowed), and on
+  insert checks `tutor_booking_settings` (bookable, `min_notice_hours`,
+  `max_days_ahead`, `allowed_durations`). It stamps `requested_by`,
+  `requested_at`, `awaiting_since` (milliseconds, because signed links carry
+  it), computes `estimated_cents` from `tutee_rates`, holds back the meeting
+  link until accepted, and fills it from the tutor's default then.
+  `can_book()` / `is_my_family()` back the insert and update policies.
+- **`booking_options(tutee)`** is everything Book reads: per tutor, the
+  settings, weekly availability and busy ranges (no names), and today's
+  hourly rate. Availability limits what Book offers, not what the server
+  accepts.
+- **Nothing is sent while pending:** invites treat both statuses as
+  "cancel/not yet" (`NOT_YET`), reminders and confirmations key on
+  `scheduled`. The webhook payload carries `status`, `old_status` and `by`,
+  and `_shared/booking.ts` sends the request mail (tutor: signed Accept /
+  Decline, and `#request=<id>` to propose), the proposal (booker: signed
+  Accept / Decline), declined, withdrawn and expired notices.
+  `session-action` handles `req_accept`, `req_decline`, `prop_accept`,
+  `prop_decline`; each token carries `awaiting_since`, so the first answer
+  retires the rest.
+- **Expiry:** `booking_expire()`, run by every `send-reminders` pass,
+  cancels a request unanswered for 48 hours or past its start.
+- **UI:** `renderBooking()` (Book, `#book`), `renderRequestPanel()` (the
+  calendar popover, Home's Needs attention, Book's list, the admin's
+  Calendar → Requests), `renderBookingSettings()` + `renderAvailEditor()`
+  in the Edit tutor dialog. Requests are hatched on the calendar and can't
+  be dragged. The tutor's Calendar badge counts open requests.
 
 ## Conventions
 

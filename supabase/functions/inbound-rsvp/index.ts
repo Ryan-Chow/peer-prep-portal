@@ -237,8 +237,10 @@ async function record(admin: NonNullable<ReturnType<typeof serviceClient>>, repl
   if (status === 'DECLINED' && Date.parse(lead.starts_at) > Date.now()) {
     const names = await profileNames(admin, [inv.recipient_id, lead.tutor_id, ...rows.map((r) => r.tutee_id)]);
     const who = names.get(inv.recipient_id)!;
+    const { data: rp } = await admin.from('profiles').select('role').eq('id', inv.recipient_id).maybeSingle();
+    const label = isTutor ? ' (tutor)' : rp?.role === 'parent' ? ' (parent)' : ' (tutee)';
     await emailAdmins(admin, 'Declined: ' + who + ' — ' + fmtShort(lead.starts_at), [
-      who + (isTutor ? ' (tutor)' : ' (tutee)') + ' declined the calendar invite for the session of ' + names.get(lead.tutor_id) +
+      who + label + ' declined the calendar invite for the session of ' + names.get(lead.tutor_id) +
         ' with ' + rows.map((r) => names.get(r.tutee_id)).join(', ') + ' on ' + fmtShort(lead.starts_at) + '.',
       'The session is still on the calendar. It shows a red Declined chip on the Reliability tab until it is sorted out.',
     ], [[PORTAL_URL + '/#log=' + lead.id, 'Open it in the portal']]);

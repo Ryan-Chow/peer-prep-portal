@@ -64,7 +64,10 @@ async function hmacKey(): Promise<CryptoKey | null> {
 export type TokenPayload =
   | { a: 'complete'; s: string; r: string; e: number }
   | { a: 'verify'; p: string; m: string; e: number }
-  | { a: 'confirm' | 'reschedule'; s: string; r: string; n: string; e: number };
+  | { a: 'confirm' | 'reschedule'; s: string; r: string; n: string; e: number }
+  // Booking (018). r is who the link was sent to; n is the session's
+  // awaiting_since, so an answer already given retires the links.
+  | { a: 'req_accept' | 'req_decline' | 'prop_accept' | 'prop_decline'; s: string; r: string; n: string; e: number };
 
 export async function signToken(payload: TokenPayload): Promise<string | null> {
   const key = await hmacKey();
@@ -259,6 +262,8 @@ export interface ReminderFacts {
   confirmLink?: string;
   rescheduleLink?: string;
   test?: boolean;
+  // A parent's copy of their child's reminder: the child's name.
+  forChild?: string;
 }
 
 export function renderReminder(f: ReminderFacts): { subject: string; html: string; text: string; sms: string } {
@@ -269,6 +274,7 @@ export function renderReminder(f: ReminderFacts): { subject: string; html: strin
   const prefix = f.test ? '[Test] ' : '';
   const subject = prefix + (f.forTutor
     ? 'Session in ' + lead + ': ' + who + ' at ' + time
+    : f.forChild ? f.forChild + '\u2019s tutoring in ' + lead + ' with ' + f.tutorName + ' at ' + time
     : 'Tutoring in ' + lead + ' with ' + f.tutorName + ' at ' + time);
   const locIsLink = isLink(f.location);
 
@@ -288,7 +294,9 @@ export function renderReminder(f: ReminderFacts): { subject: string; html: strin
 
   const intro = f.test
     ? 'This is a test reminder. Real ones look like this and arrive ' + lead + ' before each session.'
-    : f.forTutor ? 'You have a tutoring session coming up.' : 'You have a tutoring session coming up with ' + f.tutorName + '.';
+    : f.forTutor ? 'You have a tutoring session coming up.'
+    : f.forChild ? f.forChild + ' has a tutoring session coming up with ' + f.tutorName + '.'
+    : 'You have a tutoring session coming up with ' + f.tutorName + '.';
   const buttons = [
     f.joinLink ? button(f.joinLink, 'Join session', true) : '',
     f.confirmLink ? button(f.confirmLink, 'Confirm', !f.joinLink) : '',
@@ -319,7 +327,7 @@ export function renderReminder(f: ReminderFacts): { subject: string; html: strin
   const where = f.joinLink || f.location;
   const sms = prefix + (f.forTutor
     ? 'Peer Prep: session with ' + who + ' at ' + time + ' (' + minutes + ' min)' + (where ? ', ' + where : '') + '.'
-    : 'Peer Prep: tutoring with ' + f.tutorName + ' at ' + time + ' (' + minutes + ' min)' + (where ? ', ' + where : '') + '.');
+    : 'Peer Prep: ' + (f.forChild ? f.forChild + '\u2019s tutoring' : 'tutoring') + ' with ' + f.tutorName + ' at ' + time + ' (' + minutes + ' min)' + (where ? ', ' + where : '') + '.');
 
   return { subject, html, text, sms };
 }
