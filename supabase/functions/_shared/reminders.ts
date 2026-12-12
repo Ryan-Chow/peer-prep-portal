@@ -67,7 +67,9 @@ export type TokenPayload =
   | { a: 'confirm' | 'reschedule'; s: string; r: string; n: string; e: number }
   // Booking (018). r is who the link was sent to; n is the session's
   // awaiting_since, so an answer already given retires the links.
-  | { a: 'req_accept' | 'req_decline' | 'prop_accept' | 'prop_decline'; s: string; r: string; n: string; e: number };
+  | { a: 'req_accept' | 'req_decline' | 'prop_accept' | 'prop_decline'; s: string; r: string; n: string; e: number }
+  // Drop-ins (019). b is the guest booking, r the tutor it was sent to.
+  | { a: 'dropin_claim' | 'dropin_pass'; b: string; r: string; e: number };
 
 export async function signToken(payload: TokenPayload): Promise<string | null> {
   const key = await hmacKey();

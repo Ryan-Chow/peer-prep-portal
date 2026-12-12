@@ -6,6 +6,8 @@
 //   username       tutors: the username, and the synthetic address it expands to
 //   default_meeting_link  tutors: their own Zoom / Meet room ('' clears it),
 //                  copied onto sessions booked without a link
+//   bio            tutors: a few lines for the drop-in "You're matched" email
+//                  (019, 600 characters, '' clears it)
 //   tutor_id       tutees: '' unlinks, a tutor's id links (one tutor per tutee)
 //   tutee_ids      tutors: the complete list of their tutees
 //   contact_email  where reminders go ('' clears it). An admin typing it in
@@ -86,6 +88,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const link = String(body.default_meeting_link ?? '').trim();
     if (link && !isLink(link)) return json({ error: 'The meeting link must be a plain https:// link.' }, 400);
     profilePatch.default_meeting_link = link || null;
+  }
+
+  if (has('bio')) {
+    if (target.role !== 'tutor') return json({ error: 'Only a tutor has a bio.' }, 400);
+    const bio = String(body.bio ?? '').trim();
+    if (bio.length > 600) return json({ error: 'Keep the bio under 600 characters.' }, 400);
+    profilePatch.bio = bio || null;
   }
 
   if (has('active')) {

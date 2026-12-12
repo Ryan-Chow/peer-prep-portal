@@ -15,7 +15,9 @@
   const useState = R.useState, useEffect = R.useEffect, useMemo = R.useMemo, useRef = R.useRef;
 
   const PREPAY = 'package prepayment';
-  const isPrepay = (e) => e.kind === 'income' && e.category.trim().toLowerCase() === PREPAY;
+  // A drop-in's card payment (019) is ledger income too, but the session it
+  // paid for is already billed and marked paid, so it is not counted twice.
+  const isPrepay = (e) => e.kind === 'income' && [PREPAY, 'drop-in payment'].indexOf(e.category.trim().toLowerCase()) >= 0;
   const isRefund = (e) => e.kind === 'expense' && e.category.trim().toLowerCase() === 'refund';
   // A session counts as revenue while someone owes or paid for it.
   const earns = (f) => f.payment === 'unpaid' || f.payment === 'paid';
@@ -305,7 +307,7 @@
     const missing = missingTutees.length + missingTutors.length;
 
     const kpis = [
-      ['Revenue', money(T.revenue), 'Billed on unpaid and paid sessions, plus other income. Package prepayments are not counted twice: the sessions they cover are.'],
+      ['Revenue', money(T.revenue), 'Billed on unpaid and paid sessions, plus other income. Package prepayments and drop-in card payments are not counted twice: the sessions they cover are.'],
       ['Tutor payouts', money(T.payouts)],
       ['Other expenses', money(T.otherExpenses), 'Ledger expenses plus extra costs on sessions.'],
       ['Net profit', money(T.net)],
@@ -413,7 +415,7 @@
 
   function sessionCsv(list, nameOf) {
     return [['Date', 'Tutee', 'Tutor', 'Minutes', 'Billed', 'Paid to tutor', 'Extra cost', 'Extra cost note', 'Margin', 'Payment', 'Paid on', 'Payout', 'Payout on', 'Notes', 'Rate missing', 'Session id']]
-      .concat(list.slice().sort((a, b) => a.date.localeCompare(b.date)).map((f) => [f.date, nameOf(f.tuteeId), nameOf(f.tutorId), f.minutes,
+      .concat(list.slice().sort((a, b) => a.date.localeCompare(b.date)).map((f) => [f.date, f.guestLabel || nameOf(f.tuteeId), nameOf(f.tutorId), f.minutes,
         dollars(f.billed), dollars(f.tutorPay), dollars(f.extra), f.extraNote, dollars(f.billed - f.tutorPay - f.extra),
         f.payment, f.paidOn, f.payout, f.payoutOn, f.notes, f.rateMissing ? 'yes' : '', f.sessionId]));
   }
@@ -431,7 +433,7 @@
 
     const list = c.rows
       .filter((f) => (!pay || f.payment === pay) && (!payout || f.payout === payout) && (!who || f.tuteeId === who || f.tutorId === who))
-      .sort((a, b) => b.date.localeCompare(a.date) || c.nameOf(a.tuteeId).localeCompare(c.nameOf(b.tuteeId)));
+      .sort((a, b) => b.date.localeCompare(a.date) || (a.guestLabel || c.nameOf(a.tuteeId)).localeCompare(b.guestLabel || c.nameOf(b.tuteeId)));
     const ids = list.map((f) => f.id);
     const picked = ids.filter((id) => sel.has(id));
     const run = (work) => { setBusy(true); setErr(''); return work().then(() => setBusy(false), (e) => { setBusy(false); setErr((e && e.message) || 'That did not save.'); }); };
@@ -469,7 +471,7 @@
         h('td', { className: 'nowrap' }, fmtDate(f.date),
           overdue.has(f.id) ? h(Tag, { tone: 'bad', title: 'Unpaid for more than ' + F.overdueDays + ' days' }, 'Overdue') : null,
           f.rateMissing ? h(Tag, { tone: 'warn', title: 'Priced without a rate. Set one in Rates, then recalculate.' }, 'No rate') : null),
-        h('td', null, h('a', { href: '#', onClick: (e) => { e.preventDefault(); c.setDetail({ kind: 'student', id: f.tuteeId }); } }, c.nameOf(f.tuteeId))),
+        h('td', null, f.tuteeId ? h('a', { href: '#', onClick: (e) => { e.preventDefault(); c.setDetail({ kind: 'student', id: f.tuteeId }); } }, c.nameOf(f.tuteeId)) : (f.guestLabel || '—')),
         h('td', null, h('a', { href: '#', onClick: (e) => { e.preventDefault(); c.setDetail({ kind: 'tutor', id: f.tutorId }); } }, c.nameOf(f.tutorId))),
         h('td', { className: 'num' }, f.minutes),
         h('td', { className: 'num' }, h(MoneyInput, { label: 'Billed', cents: f.billed, onCommit: (v) => edit(f.id, { billed: v }) })),
@@ -482,7 +484,7 @@
           f.payout === 'paid' && f.payoutOn ? h('div', { className: 'fin-sub' }, fmtDate(f.payoutOn)) : null),
         h('td', null, h('button', {
           type: 'button', className: 'btn btn-ghost fin-btn', 'aria-label': 'Delete finance row', title: 'Delete this finance row',
-          onClick: () => { if (window.confirm('Delete the finance record for ' + c.nameOf(f.tuteeId) + ' on ' + fmtDate(f.date) + '? The calendar session is not touched.')) run(() => F.deleteRow(f.id)); }
+          onClick: () => { if (window.confirm('Delete the finance record for ' + (f.guestLabel || c.nameOf(f.tuteeId)) + ' on ' + fmtDate(f.date) + '? The calendar session is not touched.')) run(() => F.deleteRow(f.id)); }
         }, '×'))))) : h('p', { className: 'fin-muted' }, 'No completed sessions in this range. They appear here when a session is marked completed.'));
   }
 

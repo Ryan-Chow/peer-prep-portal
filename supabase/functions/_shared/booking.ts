@@ -58,11 +58,11 @@ export async function sendBookingNotices(admin: SupabaseClient, op: string, chan
     return 0;
   }
   const rows = (data ?? []) as BookingRow[];
-  const tuteeIds = [...new Set(rows.map((r) => r.tutee_id))];
+  const tuteeIds = [...new Set(rows.map((r) => r.tutee_id))].filter(Boolean);
   const { data: links } = await admin.from('parent_tutees').select('parent_id, tutee_id').in('tutee_id', tuteeIds);
   const parentsOf = new Map<string, string[]>();
   for (const l of (links ?? []) as { parent_id: string; tutee_id: string }[]) parentsOf.set(l.tutee_id, [...(parentsOf.get(l.tutee_id) ?? []), l.parent_id]);
-  const people = [...new Set(rows.flatMap((r) => [r.tutor_id, r.tutee_id, r.requested_by ?? r.tutee_id]))];
+  const people = [...new Set(rows.flatMap((r) => [r.tutor_id, r.tutee_id, r.requested_by ?? r.tutee_id]))].filter(Boolean);
   const [{ data: pRows }, { data: cRows }] = await Promise.all([
     admin.from('profiles').select('id, display_name, username, role, active').in('id', people),
     admin.from('notification_prefs').select('profile_id, contact_email, contact_email_verified_at').in('profile_id', people),

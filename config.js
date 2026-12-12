@@ -8,5 +8,11 @@ window.PPA_CONFIG = {
 
   // Tutors sign in with a username; it is expanded to an address in this
   // domain before hitting Supabase auth. Must match the Edge Function.
-  TUTOR_EMAIL_DOMAIN: 'tutors.peerprepacademy.com'
+  TUTOR_EMAIL_DOMAIN: 'tutors.peerprepacademy.com',
+
+  // Public drop-in booking (019). The Turnstile site key is public; its
+  // secret lives in the guest-book function. The price is only what the page
+  // shows before guest-book answers with the one in dropin_settings.
+  TURNSTILE_SITE_KEY: '0x4AAAAAAGr-7HTLoM0pSioe',
+  BOOK_PRICE_CENTS: 2999
 };

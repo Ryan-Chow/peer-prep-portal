@@ -183,3 +183,102 @@ What changes for people:
 - **Prices.** Book shows "Estimated: $X" from the tutee's hourly rate
   (Finance → Rates), or "Rate not set" without one. Finance itself is
   unchanged: the session is priced when it is completed, as before.
+
+# Drop-in booking for guests (019)
+
+Families without an account book a one-off session at
+**peerprepacademy.com/book**, or at **portal.peerprepacademy.com/#book** while
+signed out. The steps: a request, a tutor claims it, the family pays through
+Stripe, and the session goes on the tutor's calendar. Guests never sign in;
+every link they get carries a signed token.
+
+1. **Run `migrations/019_guest_bookings.sql`.** The root `migration.sql` is
+   the same file, and it is safe to run again. It makes `sessions.tutee_id`
+   nullable; a drop-in session has `guest_booking_id` instead.
+2. **Stripe** (dashboard, in Test mode first):
+   - Developers → API keys: copy the **secret key** (`sk_test_…`, then
+     `sk_live_…`). No product is needed: Checkout is created with the price
+     inline (slots × the drop-in price).
+   - Developers → Webhooks → Add endpoint:
+     `https://zyugzsscxhcmzbxpsglv.supabase.co/functions/v1/stripe-webhook`.
+     The events are `checkout.session.completed`,
+     `checkout.session.async_payment_succeeded` and `charge.refunded`. Copy
+     its **signing secret** (`whsec_…`).
+   - Live mode has its own keys and its own endpoint, so set both secrets
+     again when you switch.
+3. **Cloudflare Turnstile** (dash.cloudflare.com → Turnstile → Add widget,
+   Managed). Hostnames: `peerprepacademy.com` and `portal.peerprepacademy.com`.
+   - The **site key** is public. It goes in `config.js` (`TURNSTILE_SITE_KEY`)
+     and in the marketing page (step 6).
+   - The **secret key** goes in Supabase. Without it, every request is
+     refused.
+4. **Secrets.** Run these in Terminal and paste each value yourself:
+
+   ```sh
+   npx supabase secrets set STRIPE_SECRET_KEY=...
+   npx supabase secrets set STRIPE_WEBHOOK_SECRET=...
+   npx supabase secrets set TURNSTILE_SECRET=...
+   # optional; these are the defaults
+   npx supabase secrets set BOOK_URL=https://peerprepacademy.com/book/
+   npx supabase secrets set GUEST_ORIGINS=https://peerprepacademy.com,https://www.peerprepacademy.com,https://portal.peerprepacademy.com
+   ```
+
+   `GUEST_REPLY_TO` (optional) sets where guests' replies go. Without it,
+   they go to the first admin's contact email.
+5. **Deploy.** The guest and Stripe functions take no user token:
+
+   ```sh
+   npx supabase functions deploy guest-book     --no-verify-jwt
+   npx supabase functions deploy guest-cancel   --no-verify-jwt
+   npx supabase functions deploy guest-checkout --no-verify-jwt
+   npx supabase functions deploy stripe-webhook --no-verify-jwt
+   npx supabase functions deploy claim-booking
+   ```
+
+   Then redeploy everything that shares the changed code: the same list as
+   017/018 above (`send-session-invite`, `send-reminders`, `session-action`,
+   `inbound-rsvp`, `complete-setup` with `--no-verify-jwt`; `create-user`,
+   `update-user`, `impersonate`, `notification-prefs` normally).
+6. **Marketing page.** Copy `marketing/book/index.html` from this repo to
+   `book/index.html` in the `ryan-chow.github.io` repo. Replace
+   `REPLACE_WITH_TURNSTILE_SITE_KEY` with the site key, then push. It loads
+   `guest-book.js` from the portal, so the portal must be pushed first.
+7. **Push the portal** (script versions are `?v=19`).
+
+What changes for people:
+
+- **Guests:** they pick 30-minute blocks (one to four) between 9 AM and
+  9 PM Pacific, at least 2 hours ahead. They see the price and send the
+  request. Three emails follow:
+  1. "Request received". Nothing is charged yet.
+  2. "You're matched with {tutor}", with the tutor's bio and a Pay button.
+  3. "You're all set", with Join, an `.ics` file and a cancel link.
+
+  They also get a reminder an hour before. Cancelling 2 or more hours
+  before the start refunds in full; after that there is no refund.
+- **Tutors:**
+  - Each request is emailed, with Claim and Pass, to every active tutor
+    whose weekly hours cover the slot (or who has set none) and who has a
+    verified contact email.
+  - **Open requests** in the sidebar lists them. The first claim wins.
+  - The family then has 24 hours to pay (less if the session is sooner). If
+    they don't, the request is offered to everyone again.
+  - Once paid, it is on the tutor's calendar as "Drop-in · {student}", with
+    the normal invite and reminders.
+  - Tutors can mark it completed and write a log, but can't move or cancel it.
+- **Admins:** Calendar → **Drop-ins** has:
+  - every booking, by status
+  - **Assign** to a tutor (skipping the claim)
+  - **Cancel & refund**, or **Cancel, no refund**
+  - **Email tutors again**
+  - the claim log
+  - the price per 30 minutes ($29.99; it applies to new requests)
+
+  Users → Edit tutor has a **Bio** that guests see when they are matched.
+- **Finance:**
+  - A paid drop-in is a session that is already paid, with the tutor's pay
+    from their rate.
+  - The card payment is also logged as "Drop-in payment" income. Like a
+    package prepayment, that income is not counted twice in revenue.
+  - A refund is a "Refund" expense. If the tutor's pay was still owed, it
+    is set to $0.

@@ -24,8 +24,9 @@ Write migrations to be re-runnable: `if not exists`, `create or replace`,
 
 ## Script cache versions
 
-`index.html` loads the local scripts with `?v=N`. Bump **all five together**
-(`config.js`, `supabaseClient.js`, `importer.js`, `db.js`, `finance.js`)
+`index.html` loads the local scripts with `?v=N`. Bump **all six together**
+(`config.js`, `supabaseClient.js`, `importer.js`, `db.js`, `finance.js`,
+`guest-book.js`)
 whenever any one of them changes. There is no build step to fingerprint them, and a returning tab
 that pairs a fresh `index.html` with a cached `db.js` calls functions that are
 not there yet.
@@ -40,6 +41,9 @@ not there yet.
 - `finance.js` — the admin Finance tab: one React component, `PpaFinance`,
   built with `createElement` and rendered into the `{{financeEl}}` hole. Its
   view state lives in hooks; its data is `db.finance`.
+- `guest-book.js` — the public drop-in widget (`PpaGuestBook.mount`), plain DOM,
+  no framework. The portal's signed-out `#book` and
+  peerprepacademy.com/book (`marketing/book/index.html`) both load it.
 - `supabaseClient.js` — the single Supabase client. Guard against double
   evaluation: dc-runtime re-injects `<helmet>` scripts into `<head>`.
 - `supabase/functions/` — Edge Functions, each holding the service-role key
@@ -54,6 +58,9 @@ not there yet.
   - `complete-setup` (see Account setup)
 
   `impersonate` is admin-only (see View as).
+
+  Drop-ins: `guest-book`, `guest-cancel`, `guest-checkout` and
+  `stripe-webhook` take no JWT (see Drop-ins); `claim-booking` takes one.
 
   SETUP.md has the deploy flags and secrets.
 
@@ -491,6 +498,52 @@ tutee's tutor from Book.
   Calendar → Requests), `renderBookingSettings()` + `renderAvailEditor()`
   in the Edit tutor dialog. Requests are hatched on the calendar and can't
   be dragged. The tutor's Calendar badge counts open requests.
+
+## Drop-ins (guests, no account)
+
+Migration 019. A family books a one-off session from peerprepacademy.com/book
+or the portal's signed-out `#book`. **Guests have no account.** Everything they
+do goes through a link holding `guest_bookings.token` (32 random bytes); none
+of the new tables or views is readable by `anon`.
+
+- **Statuses:** `requested` → `matched` (a tutor claimed it, with a payment
+  hold until `claim_expires_at`) → `paid` → `scheduled` (a session exists) →
+  `completed`. `cancelled` and `expired` are the other ends. An unpaid hold
+  that runs out goes back to `requested` and is offered again (`released`).
+  Paid but not placeable (the tutor became busy) stays `paid` for an admin to
+  assign.
+- **Server-only SQL:** every transition is a SECURITY DEFINER function
+  revoked from clients: `guest_book`, `guest_claim` (an atomic `update … where
+  status='requested'`, so the first claim wins), `guest_mark_paid`,
+  `guest_place_session`, `guest_cancel` and `guest_expire`. The settings
+  (price, hours, lead, caps) live in `dropin_settings`, the audit in
+  `booking_claims`, and Stripe idempotency in `stripe_events`.
+- **Tutors** read `dropin_requests`, an owner view: requested future
+  bookings they haven't passed on, plus their own. It never shows the email,
+  token or price, and shows the guest's name only on their own bookings.
+- **Sessions:** `sessions.tutee_id` **can be null**; a drop-in session has
+  `guest_booking_id` and `guest_label` ("Drop-in · {student}") instead.
+  Anything that labels a session must use `guestLabel` when there is no
+  tutee (`whoOf()` in the calendar). `sessions_guest_guard` keeps clients from
+  creating guest rows, cancelling, moving or re-assigning them. A cancel goes
+  through Calendar → Drop-ins, which refunds. `db.setSessionStatus` uses
+  `update`, because an upsert would hit the insert checks.
+- **Mail:** `_shared/guest.ts` sends the three guest emails (received,
+  matched with Pay, all set with Join, `.ics` and cancel), the tutor
+  offers (signed `dropin_claim` / `dropin_pass` tokens to the `#action=`
+  card), and the admin notices. The invite pipeline has no tutee recipient
+  for a drop-in; the tutor's copy is normal. `send-reminders` runs
+  `guest_expire` and sends the guest's 1-hour reminder.
+- **Guest links** open the Book page with `?b=<token>`, and act only when a
+  button is pressed, so mail scanners change nothing. Pay is a GET to
+  `guest-checkout`, which redirects to Stripe Checkout.
+- **Finance:** priced at payment (`session_finance` already paid, tutor
+  share from `tutor_rates`, and `sessions_finance_sync` skips guest rows), plus
+  ledger income "Drop-in payment", which `finance.js` excludes from revenue
+  like a package prepayment. A refund is a "Refund" expense.
+- **UI:** tutor sidebar **Open requests** (`dropins`, `renderTutorDropins`),
+  admin Calendar → **Drop-ins** (`renderAdminDropins`), and a tutor **Bio**
+  in Edit tutor (`profiles.bio`, shown to the guest when matched).
 
 ## Conventions
 

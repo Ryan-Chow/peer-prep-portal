@@ -20,9 +20,11 @@ export interface SessionRow {
   id: string; tutor_id: string; tutee_id: string; starts_at: string; ends_at: string;
   location: string | null; meeting_link: string | null; notes?: string | null; status: string;
   group_id: string | null; ics_uid: string; confirmed_at: string | null; confirmation_token: string | null;
+  // 019: a drop-in has no tutee; this is who it is for ("Drop-in · Maya").
+  guest_label?: string | null;
   confirmed_notified_at?: string | null; created_at?: string;
 }
-export const SESSION_COLS = 'id, tutor_id, tutee_id, starts_at, ends_at, location, meeting_link, notes, status, group_id, ics_uid, confirmed_at, confirmation_token, confirmed_notified_at, created_at';
+export const SESSION_COLS = 'id, tutor_id, tutee_id, starts_at, ends_at, location, meeting_link, notes, status, group_id, ics_uid, confirmed_at, confirmation_token, confirmed_notified_at, created_at, guest_label';
 
 export interface Person { id: string; display_name: string | null; username: string | null; role: string; active: boolean }
 export interface Contact { profile_id: string; contact_email: string | null; contact_email_verified_at: string | null }
@@ -34,6 +36,8 @@ interface InviteRow {
 export const groupUid = (groupId: string) => 'grp-' + groupId + '@peerprepacademy.com';
 const groupIdOf = (uid: string) => (/^grp-([0-9a-f-]{36})@/i.exec(uid) ?? [])[1] ?? null;
 export const nameOf = (p?: Person | null) => (p && (p.display_name || p.username)) || 'someone';
+export const tuteeLabel = (r: { tutee_id: string | null; guest_label?: string | null }, people: Map<string, Person>) =>
+  r.guest_label || nameOf(r.tutee_id ? people.get(r.tutee_id) : null);
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function sha256(text: string): Promise<string> {
@@ -113,7 +117,7 @@ export function googleCalendarLink(e: { summary: string; start: string; end: str
   return 'https://calendar.google.com/calendar/render?' + q.join('&');
 }
 
-const b64 = (text: string) => {
+export const b64 = (text: string) => {
   const bytes = new TextEncoder().encode(text);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -142,7 +146,7 @@ function eventFacts(occ: Occurrence, people: Map<string, Person>, forTutor: bool
   const s = occ.lead;
   const tutor = nameOf(people.get(s.tutor_id));
   const live = occ.rows.filter((r) => r.status !== 'cancelled');
-  const tutees = forTutor ? (live.length ? live : occ.rows).map((r) => nameOf(people.get(r.tutee_id))) : [nameOf(people.get(aboutTutee ?? recipientId))];
+  const tutees = forTutor ? (live.length ? live : occ.rows).map((r) => tuteeLabel(r, people)) : [nameOf(people.get(aboutTutee ?? recipientId))];
   const tuteeText = tutees.length > 1 ? tutees.join(', ') : tutees[0];
   const link = s.meeting_link && isLink(s.meeting_link) ? s.meeting_link : '';
   const where = link || (s.location ?? '').trim();
@@ -176,7 +180,9 @@ function wantedFor(occ: Occurrence | null, parentsOf: Map<string, string[]>): Wa
   const cancelled = occ.rows.every((r) => r.status === 'cancelled' || NOT_YET.has(r.status));
   if (isGroupEvent) return [{ recipientId: occ.lead.tutor_id, forTutor: true, cancel: cancelled }];
   const r = occ.lead;
-  const out: Wanted[] = [{ recipientId: r.tutee_id, forTutor: false, cancel: cancelled }];
+  // A drop-in (019) has no tutee in the pipeline: the guest's mail comes from
+  // stripe-webhook, and only the tutor gets an invite here.
+  const out: Wanted[] = r.tutee_id ? [{ recipientId: r.tutee_id, forTutor: false, cancel: cancelled }] : [];
   for (const pid of parentsOf.get(r.tutee_id) ?? []) out.push({ recipientId: pid, forTutor: false, cancel: cancelled, aboutTutee: r.tutee_id });
   if (!r.group_id) out.push({ recipientId: r.tutor_id, forTutor: true, cancel: cancelled });
   return out;
@@ -228,7 +234,7 @@ export async function reconcile(admin: SupabaseClient, uids: Iterable<string>, f
   const invites = (existing.data ?? []) as InviteRow[];
 
   const personIds = new Set<string>(invites.map((i) => i.recipient_id));
-  for (const o of occs.values()) for (const r of o?.rows ?? []) { personIds.add(r.tutor_id); personIds.add(r.tutee_id); }
+  for (const o of occs.values()) for (const r of o?.rows ?? []) { personIds.add(r.tutor_id); if (r.tutee_id) personIds.add(r.tutee_id); }
   const parentsOf = await parentsOfTutees(admin, [...occs.values()].flatMap((o) => (o?.rows ?? []).map((r) => r.tutee_id)));
   for (const list of parentsOf.values()) list.forEach((id) => personIds.add(id));
   const ids = [...personIds];
@@ -444,7 +450,7 @@ export async function sendConfirmedNotices(admin: SupabaseClient, rowIds: string
   if (!due.length) return 0;
 
   const parentsOf = await parentsOfTutees(admin, due.map((r) => r.tutee_id));
-  const ids = [...new Set(due.flatMap((r) => [r.tutor_id, r.tutee_id, ...(parentsOf.get(r.tutee_id) ?? [])]))];
+  const ids = [...new Set(due.flatMap((r) => [r.tutor_id, r.tutee_id, ...(parentsOf.get(r.tutee_id) ?? [])]))].filter(Boolean);
   const [{ data: pRows }, { data: cRows }] = await Promise.all([
     admin.from('profiles').select('id, display_name, username, role, active').in('id', ids),
     admin.from('notification_prefs').select('profile_id, contact_email, contact_email_verified_at').in('profile_id', ids),
@@ -459,10 +465,10 @@ export async function sendConfirmedNotices(admin: SupabaseClient, rowIds: string
       .eq('id', r.id).is('confirmed_notified_at', null).select('id');
     if (!claimed?.length) continue;
     const tutor = nameOf(people.get(r.tutor_id));
-    const kid = nameOf(people.get(r.tutee_id));
+    const kid = tuteeLabel(r, people);
     const link = r.meeting_link && isLink(r.meeting_link) ? r.meeting_link : '';
     // The tutee, then each parent, who hears it about their child.
-    for (const rid of [r.tutee_id, ...(parentsOf.get(r.tutee_id) ?? [])]) {
+    for (const rid of [r.tutee_id, ...(parentsOf.get(r.tutee_id) ?? [])].filter(Boolean)) {
       const who = people.get(rid), c = contacts.get(rid);
       const email = (c?.contact_email ?? '').trim().toLowerCase();
       if (!who?.active || !email || !c?.contact_email_verified_at || isSyntheticEmail(email)) continue;
@@ -499,7 +505,7 @@ export async function sendRescheduleAlerts(admin: SupabaseClient, rowIds: string
     const members = rows.filter((x) => (x.group_id ?? x.id) === key);
     const names = await profileNames(admin, [r.tutor_id, ...members.map((m) => m.tutee_id)]);
     n += await emailAdmins(admin, 'Reschedule needed: ' + names.get(r.tutor_id) + ' \u2014 ' + fmtShort(r.starts_at), [
-      names.get(r.tutor_id) + ' cannot make their session with ' + members.map((m) => names.get(m.tutee_id)).join(', ') + ' on ' +
+      names.get(r.tutor_id) + ' cannot make their session with ' + members.map((m) => m.guest_label || names.get(m.tutee_id)).join(', ') + ' on ' +
         fmtDay(r.starts_at) + ' at ' + fmtTime(r.starts_at) + '.',
       'It is marked "Needs rescheduling" on the calendar. Moving it to a new time puts it back to scheduled and sends everyone an updated invite.',
     ], [[PORTAL_URL + '/#log=' + r.id, 'Open it in the portal']]);
@@ -508,6 +514,7 @@ export async function sendRescheduleAlerts(admin: SupabaseClient, rowIds: string
 }
 
 export async function profileNames(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  ids = ids.filter(Boolean);
   const { data } = await admin.from('profiles').select('id, display_name, username').in('id', [...new Set(ids)]);
   const m = new Map<string, string>();
   for (const p of (data ?? []) as Person[]) m.set(p.id, nameOf(p));

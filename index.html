@@ -17,11 +17,12 @@
      ten-minute cache: without this a returning tab can run a new index.html
      against an old db.js and call a function that does not exist yet. They
      move as one version because they are one layer. -->
-<script src="config.js?v=18"></script>
-<script src="supabaseClient.js?v=18"></script>
-<script src="importer.js?v=18"></script>
-<script src="db.js?v=18"></script>
-<script src="finance.js?v=18"></script>
+<script src="config.js?v=19"></script>
+<script src="supabaseClient.js?v=19"></script>
+<script src="importer.js?v=19"></script>
+<script src="db.js?v=19"></script>
+<script src="finance.js?v=19"></script>
+<script src="guest-book.js?v=19"></script>
 </head>
 <body>
 <x-dc>
@@ -560,6 +561,8 @@ textarea.input { min-height: 90px; resize: vertical; }
     .kid-switch { display: flex; gap: 8px; flex-wrap: wrap; margin: -8px 0 18px; }
     .kid-pill { border: 1px solid var(--color-neutral-400, #b8b8bc); background: transparent; color: inherit; border-radius: 999px; padding: 6px 16px; font: inherit; font-size: 14px; cursor: pointer; }
     .kid-pill-on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; font-weight: 600; }
+    /* 019: a guest's drop-in on the calendar */
+    .cal-dropin { box-shadow: inset 3px 0 0 #ef9a3a; }
     /* Book (018): half-hour slots, 7am to 10pm. */
     .book-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(64px, 1fr)); min-width: 560px; user-select: none; -webkit-user-select: none; }
     .book-day { padding: 6px 4px; text-align: center; font-size: 12px; border-bottom: 1px solid var(--color-neutral-300); }
@@ -793,6 +796,20 @@ textarea.input { min-height: 90px; resize: vertical; }
   </div>
 </sc-if>
 
+<sc-if value="{{isGuestBook}}" hint-placeholder-val="{{false}}">
+  <div class="guest-book-page" style="max-width:1120px;margin:0 auto;padding:28px 16px 48px;box-sizing:border-box">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:18px">
+      <div>
+        <div style="font-family:var(--font-heading);font-size:22px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase">Peer Prep Academy</div>
+        <h1 style="margin:6px 0 4px">Book a drop-in session</h1>
+        <p style="margin:0;font-size:14px;opacity:0.7">One-off tutoring, no account needed. You only pay once a tutor is matched.</p>
+      </div>
+      <a href="#" class="gb-signin" style="font-size:14px" sc-camel-on-click="{{gbSignIn}}">Have an account? Sign in</a>
+    </div>
+    {{guestBookEl}}
+  </div>
+</sc-if>
+
 <sc-if value="{{isLogin}}" hint-placeholder-val="{{true}}">
   <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px;gap:20px">
     <div style="text-align:center">
@@ -838,6 +855,7 @@ textarea.input { min-height: 90px; resize: vertical; }
       </div>
     </div>
     <p style="margin:0;font-size:12px;opacity:0.55;text-align:center;line-height:1.7;max-width:400px">Students and parents: sign in with your email and PIN. Tutors: username and PIN. First time? Use the link in your welcome email. Admins use their email and password on the Tutor tab.</p>
+    <a href="#" class="gb-open" style="font-size:13px" sc-camel-on-click="{{gbOpen}}">No account? Book a one-off drop-in session &rarr;</a>
   </div>
 </sc-if>
 
@@ -1117,6 +1135,13 @@ textarea.input { min-height: 90px; resize: vertical; }
       {{bookEl}}
     </sc-if>
 
+    <sc-if value="{{sDropins}}" hint-placeholder-val="{{false}}">
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Drop-ins</div>
+      <h1 style="margin:4px 0 6px">Open requests</h1>
+      <p style="margin:0 0 16px;font-size:14px;opacity:0.65">Families who booked online, without an account. The first tutor to claim one gets it; it goes on your calendar once they pay.</p>
+      {{dropinsEl}}
+    </sc-if>
+
     <sc-if value="{{sPSessions}}" hint-placeholder-val="{{false}}">
       <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.55">Parent</div>
       <h1 style="margin:4px 0 20px">{{psTitle}}</h1>
@@ -1170,9 +1195,11 @@ textarea.input { min-height: 90px; resize: vertical; }
           <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabRem}}" sc-camel-on-change="{{calPickRem}}">Reminders</label>
           <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabRel}}" sc-camel-on-change="{{calPickRel}}">Reliability</label>
           <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabReq}}" sc-camel-on-change="{{calPickReq}}">{{calReqLabel}}</label>
+          <label class="seg-opt"><input type="radio" name="caltab" checked="{{calTabDrop}}" sc-camel-on-change="{{calPickDrop}}">{{calDropLabel}}</label>
         </div>
       </sc-if>
       <sc-if value="{{calTabReq}}" hint-placeholder-val="{{false}}">{{calReqEl}}</sc-if>
+      <sc-if value="{{calTabDrop}}" hint-placeholder-val="{{false}}">{{calDropEl}}</sc-if>
       <sc-if value="{{calTabRel}}" hint-placeholder-val="{{false}}">
         <sc-if value="{{relUnavailable}}" hint-placeholder-val="{{false}}">
           <p style="margin:0 0 12px;font-size:14px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{relUnavailableText}}</p>
@@ -2413,6 +2440,7 @@ textarea.input { min-height: 90px; resize: vertical; }
           </div>
         </sc-if>
         <sc-if value="{{popHasNotes}}" hint-placeholder-val="{{false}}"><div style="font-size:13px;white-space:pre-wrap;opacity:0.8">{{popNotes}}</div></sc-if>
+        <sc-if value="{{popHasGuest}}" hint-placeholder-val="{{false}}"><div class="pop-guest" style="font-size:12px;opacity:0.7">{{popGuestNote}}</div></sc-if>
         <sc-if value="{{popHasSeries}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;opacity:0.6">{{popSeries}}</div></sc-if>
         <sc-if value="{{popHasLogState}}" hint-placeholder-val="{{false}}"><div style="{{popLogStyle}};font-size:13px">{{popLogState}}</div></sc-if>
         <sc-if value="{{popHasBell}}" hint-placeholder-val="{{false}}"><div class="cal-pop-bell" style="display:flex;align-items:center;gap:6px;font-size:13px;{{popBellStyle}}">{{popBellIcon}}<span>{{popBell}}</span></div></sc-if>
@@ -2436,7 +2464,9 @@ textarea.input { min-height: 90px; resize: vertical; }
             <sc-if value="{{popCanNoShow}}" hint-placeholder-val="{{false}}">
               <button type="button" class="btn btn-secondary" style="padding:3px 10px;font-size:12px" disabled="{{popBusy}}" sc-camel-on-click="{{popNoShow}}">Mark no-show</button>
             </sc-if>
-            <button type="button" class="btn btn-ghost" style="padding:3px 10px;font-size:12px" disabled="{{popBusy}}" sc-camel-on-click="{{popCancel}}">Cancel session</button>
+            <sc-if value="{{popCanCancel}}" hint-placeholder-val="{{true}}">
+              <button type="button" class="btn btn-ghost" style="padding:3px 10px;font-size:12px" disabled="{{popBusy}}" sc-camel-on-click="{{popCancel}}">Cancel session</button>
+            </sc-if>
           </sc-if>
           <sc-if value="{{popCanCancelFuture}}" hint-placeholder-val="{{false}}">
             <button type="button" class="btn btn-ghost" style="padding:3px 10px;font-size:12px" disabled="{{popBusy}}" sc-camel-on-click="{{popCancelFuture}}">{{popCancelFutureLabel}}</button>
@@ -2568,6 +2598,9 @@ textarea.input { min-height: 90px; resize: vertical; }
           </div>
           <div class="field"><label for="ue-link">Default meeting link</label><input id="ue-link" class="input" type="url" placeholder="https://zoom.us/j/…" style="{{ueLinkStyle}}" value="{{ueLink}}" sc-camel-on-change="{{onUeLink}}">
             <span style="font-size:12px;margin-top:4px;{{ueLinkHintStyle}}">{{ueLinkHint}}</span>
+          </div>
+          <div class="field"><label for="ue-bio">Bio <span style="opacity:0.6;font-weight:400">(shown to drop-in families when this tutor claims their request)</span></label>
+            <textarea id="ue-bio" class="input" rows="3" maxlength="600" placeholder="e.g. 800 on SAT Math, three years tutoring algebra and calculus." value="{{ueBio}}" sc-camel-on-change="{{onUeBio}}"></textarea>
           </div>
           {{ueBookingEl}}
           <div class="field"><label>Tutees</label>
@@ -2795,6 +2828,23 @@ textarea.input { min-height: 90px; resize: vertical; }
 //        small  a choice's picture: shorter, and a click selects the choice,
 //               so enlarging has a button of its own
 //        full   the lightbox: as large as the window allows
+// The public drop-in widget (guest-book.js, 019), mounted once into its own
+// node: it draws with the DOM, not React.
+class PpaGuestBookHost extends React.Component {
+  componentDidMount() {
+    const cfg = window.PPA_CONFIG || {};
+    if (!window.PpaGuestBook || !this.el) return;
+    this.w = window.PpaGuestBook.mount(this.el, {
+      functionsUrl: cfg.SUPABASE_URL + '/functions/v1', apiKey: cfg.SUPABASE_ANON_KEY,
+      turnstileSiteKey: cfg.TURNSTILE_SITE_KEY || '', priceCents: cfg.BOOK_PRICE_CENTS || 2999,
+      token: this.props.token || '', status: this.props.status || ''
+    });
+  }
+  componentWillUnmount() { if (this.w) this.w.unmount(); }
+  shouldComponentUpdate() { return false; }
+  render() { return React.createElement('div', { className: 'guest-book-host', ref: (el) => { this.el = el; } }); }
+}
+
 class PpaImage extends React.Component {
   constructor(props) { super(props); this.state = { failed: false }; }
   render() {
@@ -2835,6 +2885,9 @@ class Component extends DCLogic {
     // One confirmation dialog serves every destructive action; the object in
     // here says which one and carries the work to run on confirm.
     dialog: null,
+    // 019: the signed-out drop-in widget ({ token, status }), and drop-in
+    // card state by booking id (busy / msg / err / picked tutor).
+    guestBook: null, dropUi: {}, dropAdmin: null,
     errAdd: this.blankErrAdd(),
     // picked  which tutee a tutor or admin is looking at
     // drafts  entry id -> unsaved comment text
@@ -2932,8 +2985,13 @@ class Component extends DCLogic {
         }
         if (me && at === 'login') {
           const book = this._pendingBook && (me.role === 'student' || me.role === 'parent');
-          this._pendingBook = false;
-          this.setState({ route: book ? { name: 'book' } : this.homeRoute(me.role), login: this.blankLogin() });
+          const drop = this._pendingDropins && (me.role === 'tutor' || me.role === 'admin');
+          this._pendingBook = false; this._pendingDropins = false;
+          this.setState({
+            route: book ? { name: 'book' } : drop ? (me.role === 'tutor' ? { name: 'dropins' } : { name: 'calendar' }) : this.homeRoute(me.role),
+            cal: drop && me.role === 'admin' ? Object.assign({}, this.state.cal, { tab: 'dropins' }) : this.state.cal,
+            login: this.blankLogin(), guestBook: null
+          });
         }
         else if (!me && at !== 'login') {
           // Signing out takes the calculator with it. Leaving it mounted would
@@ -3010,12 +3068,28 @@ class Component extends DCLogic {
   // session's log) or #action=<signed token> (session-action, signed in or
   // not). Read once and wiped, so a reload does not replay it.
   readHashLink() {
-    // #book (018): the booking screen, after sign-in if need be.
-    if ((window.location.hash || '') === '#book') {
+    // #dropins (019): a tutor's Open requests, an admin's Calendar → Drop-ins.
+    if ((window.location.hash || '') === '#dropins') {
       try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { window.location.hash = ''; }
       const me0 = window.db.me();
-      if (me0 && (me0.role === 'student' || me0.role === 'parent')) this.setState({ route: { name: 'book' } });
-      else if (!me0) this._pendingBook = true;
+      if (me0 && me0.role === 'tutor') this.setState({ route: { name: 'dropins' } });
+      else if (me0 && me0.role === 'admin') this.setState({ route: { name: 'calendar' }, cal: Object.assign({}, this.state.cal, { tab: 'dropins' }) });
+      else if (!me0) this._pendingDropins = true;
+      return;
+    }
+    // #book (018): the booking screen, after sign-in if need be.
+    // Signed out, #book is the public drop-in widget (019); #book?b=<token>
+    // is one guest booking.
+    const bm = /^#book(?:\?(.*))?$/.exec(window.location.hash || '');
+    if (bm) {
+      const q = new URLSearchParams(bm[1] || '');
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { window.location.hash = ''; }
+      const me0 = window.db.me();
+      if (me0 && (me0.role === 'student' || me0.role === 'parent') && !q.get('b')) this.setState({ route: { name: 'book' } });
+      else if (!me0) {
+        this._pendingBook = !q.get('b');
+        this.setState({ guestBook: { token: q.get('b') || '', status: q.get('status') || '' } });
+      }
       return;
     }
     const m = /^#(log|action|setup|request)=([A-Za-z0-9._-]+)$/.exec(window.location.hash || '');
@@ -3071,7 +3145,9 @@ class Component extends DCLogic {
   openSessionLog(s, from) {
     const db = window.db, log = db.getLogForSession(s.id);
     if (log && log.status === 'submitted') {
-      this.setState({ route: { name: 'logs', tuteeId: s.tuteeId }, calPop: null });
+      // A drop-in's sheet has no tutee's list to land on: open the sheet.
+      if (!s.tuteeId) this.setState({ route: { name: 'logForm', tuteeId: '', logId: log.id, from: from }, slog: this.blankSLog('', log.id), calPop: null });
+      else this.setState({ route: { name: 'logs', tuteeId: s.tuteeId }, calPop: null });
       return;
     }
     const buf = this.blankSLog(s.tuteeId, log ? log.id : '');
@@ -3378,6 +3454,7 @@ class Component extends DCLogic {
       id: id, role: u ? u.role : '', name: u ? u.name : '', email: u ? u.email : '', username: u ? u.username : '',
       contact: (db.reminders.prefsOf(id) || {}).contactEmail || '',
       link: u ? u.defaultMeetingLink || '' : '',
+      bio: u ? u.bio || '' : '',
       tutorId: tutor ? tutor.id : '', tutees: tutees, busy: false, err: ''
     };
   }
@@ -3768,6 +3845,7 @@ class Component extends DCLogic {
     code: ['M8 7l-5 5 5 5', 'M16 7l5 5-5 5', 'M13.5 4l-3 16'],
     calendar: ['M4 5h16v16H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
     book: ['M4 5h16v16H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4', 'M12 13v5', 'M9.5 15.5h5'],
+    dropin: ['M6 16V11a6 6 0 0 1 12 0v5l2 2H4z', 'M10 21h4', 'M12 3v2'],
     errors: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M12 7.5v6', 'M12 16.5v.5'],
     students: ['M9 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8z', 'M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1', 'M16 3.3a4 4 0 0 1 0 7.4', 'M22 21v-1a6 6 0 0 0-4-5.6'],
     library: ['M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2a2 2 0 0 0 2 2h14', 'M8 7h8', 'M8 11h6'],
@@ -4180,6 +4258,160 @@ class Component extends DCLogic {
   }
 
   // Admin: every open booking request, answered on the tutor's behalf.
+  // ---- drop-ins (019) ---------------------------------------------------------
+
+  dropinWhen(d) {
+    const day = new Date(d.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    const t = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const pt = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' });
+    const local = day + ', ' + t(d.start) + '–' + t(d.end);
+    const ptDay = new Date(d.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' });
+    const same = Intl.DateTimeFormat().resolvedOptions().timeZone === 'America/Los_Angeles';
+    return same ? local + ' PT' : local + ' (' + ptDay + ', ' + pt(d.start) + '–' + pt(d.end) + ' PT)';
+  }
+
+  // A tutor's Open requests: what they can claim, and what they claimed.
+  renderTutorDropins(me) {
+    const R = React, db = window.db;
+    const UI = this.state.dropUi || {};
+    const setUi = (id, patch) => this.setState({ dropUi: Object.assign({}, this.state.dropUi || {}, { [id]: Object.assign({}, (this.state.dropUi || {})[id], patch) }) });
+    const run = (id, work, done) => {
+      if ((UI[id] || {}).busy) return;
+      setUi(id, { busy: true, err: '', msg: '' });
+      work().then((out) => setUi(id, { busy: false, msg: done || (out && out.message) || 'Done.' }), (err) => setUi(id, { busy: false, err: (err && err.message) || 'That did not work.' }));
+    };
+    const corners = () => ['tl', 'tr', 'bl', 'br'].map((c) => R.createElement('i', { key: c, className: 'corner ' + c }));
+    const line = (label, value) => value ? R.createElement('div', { style: { fontSize: '13px' } }, R.createElement('span', { style: { opacity: 0.6 } }, label + ': '), value) : null;
+    const card = (d, buttons, extra) => {
+      const u = UI[d.id] || {};
+      return R.createElement('div', { key: d.id, className: 'card blueprint dropin-card', 'data-dropin': d.id, style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+        corners(),
+        R.createElement('div', { style: { display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' } },
+          R.createElement('b', { style: { fontSize: '16px' } }, d.subject),
+          R.createElement('span', { className: 'tag tag-outline' }, d.slots * 30 + ' min')),
+        R.createElement('div', { className: 'dropin-when', style: { fontSize: '14px' } }, this.dropinWhen(d)),
+        line('Student', d.studentName), line('Family', d.guestName), line('What to prepare', d.notes),
+        extra || null,
+        u.msg ? R.createElement('p', { className: 'dropin-msg', style: { margin: 0, fontSize: '13px', borderLeft: '2px solid var(--color-accent)', paddingLeft: '8px' } }, u.msg) : null,
+        u.err ? R.createElement('p', { className: 'dropin-err', style: { margin: 0, fontSize: '13px', color: '#8c1d18' } }, u.err) : null,
+        buttons && buttons.length ? R.createElement('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, buttons) : null);
+    };
+    const now = Date.now();
+    const open = db.dropins.open();
+    const mine = db.dropins.list().filter((d) => d.tutorId === me.id && ['matched', 'paid', 'scheduled'].indexOf(d.status) >= 0 && d.end > now);
+    const out = [];
+    out.push(R.createElement('div', { key: 'oh', className: 'card-kicker', style: { margin: '0 0 8px' } }, 'Open (' + open.length + ')'));
+    if (!open.length) out.push(R.createElement('p', { key: 'none', className: 'dropin-none', style: { fontSize: '14px', opacity: 0.65, margin: '0 0 18px' } }, 'Nothing open right now. New requests are emailed to you as they come in.'));
+    else out.push(R.createElement('div', { key: 'ol', style: { display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '22px' } }, open.map((d) => card(d, [
+      R.createElement('button', { key: 'c', type: 'button', className: 'btn btn-primary dropin-claim', disabled: !!(UI[d.id] || {}).busy, onClick: () => run(d.id, () => db.dropins.claim(d.id)) }, 'Claim'),
+      R.createElement('button', { key: 'p', type: 'button', className: 'btn btn-ghost dropin-pass', disabled: !!(UI[d.id] || {}).busy, onClick: () => run(d.id, () => db.dropins.pass(d.id)) }, 'Pass')
+    ]))));
+    out.push(R.createElement('div', { key: 'mh', className: 'card-kicker', style: { margin: '0 0 8px' } }, 'Yours (' + mine.length + ')'));
+    if (!mine.length) out.push(R.createElement('p', { key: 'mn', style: { fontSize: '14px', opacity: 0.65, margin: 0 } }, 'You have no drop-ins coming up.'));
+    else out.push(R.createElement('div', { key: 'ml', style: { display: 'flex', flexDirection: 'column', gap: '12px' } }, mine.map((d) => card(d, null,
+      R.createElement('div', { className: 'dropin-state', style: { fontSize: '13px', fontWeight: 600 } },
+        d.status === 'matched' ? 'Waiting for the family to pay' + (d.claimExpiresAt ? ' (held until ' + new Date(d.claimExpiresAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ')' : '') + '.'
+          : d.status === 'paid' ? 'Paid. The coordinator is placing it on your calendar.'
+          : 'Paid and on your calendar.')))));
+    return R.createElement('div', { className: 'dropins' }, out);
+  }
+
+  // Admin: Calendar → Drop-ins. Every guest booking, the override, cancel and
+  // refund, the claim log, and the price.
+  renderAdminDropins(me) {
+    const R = React, db = window.db;
+    const A = this.state.dropAdmin || { filter: 'open', price: '', priceMsg: '', priceErr: '', open: '' };
+    const setA = (patch) => this.setState({ dropAdmin: Object.assign({}, A, patch) });
+    const UI = this.state.dropUi || {};
+    const setUi = (id, patch) => this.setState({ dropUi: Object.assign({}, this.state.dropUi || {}, { [id]: Object.assign({}, (this.state.dropUi || {})[id], patch) }) });
+    const run = (id, work) => {
+      if ((UI[id] || {}).busy) return;
+      setUi(id, { busy: true, err: '', msg: '' });
+      work().then((out) => setUi(id, { busy: false, msg: (out && out.message) || 'Done.' }), (err) => setUi(id, { busy: false, err: (err && err.message) || 'That did not work.' }));
+    };
+    const money = (c) => '$' + ((c || 0) / 100).toFixed(2);
+    const name = (id) => (id && db.getUser(id) ? db.getUser(id).name : '—');
+    const all = db.dropins.list();
+    const groups = {
+      open: (d) => ['requested', 'matched', 'paid'].indexOf(d.status) >= 0,
+      scheduled: (d) => d.status === 'scheduled',
+      done: (d) => ['completed', 'cancelled', 'expired'].indexOf(d.status) >= 0,
+      all: () => true
+    };
+    const shown = all.filter(groups[A.filter] || groups.open).sort((a, b) => (A.filter === 'done' ? b.start - a.start : a.start - b.start));
+    const tutors = db.getUsers().filter((u) => u.role === 'tutor' && u.active).sort((a, b) => a.name.localeCompare(b.name));
+    const cfg = db.dropins.settings();
+    const STATUS = {
+      requested: ['Finding a tutor', '#5b3fa8'], matched: ['Waiting for payment', '#8a5a00'], paid: ['Paid, needs a tutor', '#8c1d18'],
+      scheduled: ['Scheduled', '#1f6b3a'], completed: ['Completed', '#41505e'], cancelled: ['Cancelled', '#666'], expired: ['Expired', '#666']
+    };
+    const seg = R.createElement('div', { className: 'seg', style: { display: 'inline-flex', margin: '0 0 12px' } },
+      [['open', 'Open'], ['scheduled', 'Scheduled'], ['done', 'Past'], ['all', 'All']].map(([k, label]) =>
+        R.createElement('label', { key: k, className: 'seg-opt' },
+          R.createElement('input', { type: 'radio', name: 'dropfilter', checked: A.filter === k, onChange: () => setA({ filter: k }) }),
+          label + ' (' + all.filter(groups[k]).length + ')')));
+    const savePrice = () => {
+      const cents = Math.round(parseFloat(String(A.price).replace(/[$,\s]/g, '')) * 100);
+      db.dropins.savePrice(cents).then(() => setA({ price: '', priceMsg: 'Saved. New requests are priced at ' + money(cents) + ' per 30 minutes.', priceErr: '' }),
+        (err) => setA({ priceErr: (err && err.message) || 'Did not save.', priceMsg: '' }));
+    };
+    const price = R.createElement('div', { className: 'card blueprint dropin-price', style: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px' } },
+      ['tl', 'tr', 'bl', 'br'].map((c) => R.createElement('i', { key: c, className: 'corner ' + c })),
+      R.createElement('span', { style: { fontSize: '14px' } }, 'Price per 30 minutes: ', R.createElement('b', null, cfg ? money(cfg.priceCents) : '—')),
+      R.createElement('input', { className: 'input dropin-price-in', style: { width: '110px' }, placeholder: cfg ? (cfg.priceCents / 100).toFixed(2) : '29.99', value: A.price, onChange: (e) => setA({ price: e.target.value, priceMsg: '', priceErr: '' }) }),
+      R.createElement('button', { type: 'button', className: 'btn btn-secondary dropin-price-save', disabled: !String(A.price).trim(), onClick: savePrice }, 'Change price'),
+      R.createElement('span', { style: { fontSize: '12px', opacity: 0.65 } }, 'Existing bookings keep their price. Public page: peerprepacademy.com/book'),
+      A.priceMsg ? R.createElement('span', { className: 'dropin-price-msg', style: { fontSize: '13px' } }, A.priceMsg) : null,
+      A.priceErr ? R.createElement('span', { style: { fontSize: '13px', color: '#8c1d18' } }, A.priceErr) : null);
+    const row = (d) => {
+      const u = UI[d.id] || {};
+      const [label, color] = STATUS[d.status] || [d.status, '#444'];
+      const canAssign = ['requested', 'matched', 'paid'].indexOf(d.status) >= 0;
+      const canCancel = ['requested', 'matched', 'paid', 'scheduled'].indexOf(d.status) >= 0;
+      const pick = u.tutor || '';
+      const claims = db.dropins.claims(d.id);
+      const isOpen = A.open === d.id;
+      return R.createElement('div', { key: d.id, className: 'card blueprint admin-dropin', 'data-dropin': d.id, style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+        ['tl', 'tr', 'bl', 'br'].map((c) => R.createElement('i', { key: c, className: 'corner ' + c })),
+        R.createElement('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+          R.createElement('span', { className: 'tag dropin-status', style: { color: color, border: '1px solid ' + color, background: 'transparent' } }, label),
+          R.createElement('b', null, d.subject + ' · ' + d.slots * 30 + ' min · ' + money(d.priceCents)),
+          R.createElement('span', { style: { fontSize: '13px', opacity: 0.8 } }, this.dropinWhen(d))),
+        R.createElement('div', { style: { fontSize: '13px' } },
+          (d.guestName || 'Guest') + ' · ', R.createElement('a', { href: 'mailto:' + d.guestEmail }, d.guestEmail),
+          d.studentName ? ' · for ' + d.studentName : '',
+          d.tutorId ? ' · Tutor: ' + name(d.tutorId) : ''),
+        d.notes ? R.createElement('div', { style: { fontSize: '13px', opacity: 0.8, whiteSpace: 'pre-wrap' } }, d.notes) : null,
+        d.status === 'matched' && d.claimExpiresAt ? R.createElement('div', { style: { fontSize: '12px', opacity: 0.7 } }, 'Payment link held until ' + new Date(d.claimExpiresAt).toLocaleString()) : null,
+        d.refundCents ? R.createElement('div', { style: { fontSize: '12px', opacity: 0.7 } }, 'Refunded ' + money(d.refundCents)) : null,
+        d.cancelReason && (d.status === 'cancelled' || d.status === 'expired') ? R.createElement('div', { style: { fontSize: '12px', opacity: 0.7 } }, d.cancelReason) : null,
+        u.msg ? R.createElement('p', { className: 'dropin-msg', style: { margin: 0, fontSize: '13px', borderLeft: '2px solid var(--color-accent)', paddingLeft: '8px' } }, u.msg) : null,
+        u.err ? R.createElement('p', { className: 'dropin-err', style: { margin: 0, fontSize: '13px', color: '#8c1d18' } }, u.err) : null,
+        R.createElement('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+          canAssign ? R.createElement('select', { className: 'input dropin-assign-pick', style: { width: 'auto' }, value: pick, onChange: (e) => setUi(d.id, { tutor: e.target.value }) },
+            [R.createElement('option', { key: '', value: '' }, 'Assign to…')].concat(tutors.map((t) => R.createElement('option', { key: t.id, value: t.id }, t.name)))) : null,
+          canAssign ? R.createElement('button', { type: 'button', className: 'btn btn-secondary dropin-assign', disabled: !pick || u.busy, onClick: () => run(d.id, () => db.dropins.assign(d.id, pick)) }, 'Assign') : null,
+          d.status === 'requested' ? R.createElement('button', { type: 'button', className: 'btn btn-ghost dropin-reoffer', disabled: u.busy, onClick: () => run(d.id, () => db.dropins.reoffer(d.id).then((o) => ({ message: 'Emailed ' + o.told + ' tutor' + (o.told === 1 ? '' : 's') + '.' }))) }, 'Email tutors again') : null,
+          canCancel ? R.createElement('button', { type: 'button', className: 'btn btn-ghost dropin-cancel', style: { color: '#8c1d18' }, disabled: u.busy,
+            onClick: () => this.setState({ dialog: {
+              busy: false,
+              kicker: 'Cancel drop-in', title: d.subject + ' · ' + this.dropinWhen(d),
+              body: d.paidAt ? 'Cancel it and refund ' + money(d.priceCents) + ' to ' + (d.guestName || 'the guest') + '’s card? They and the tutor are told.' : 'Cancel it? ' + (d.guestName || 'The guest') + ' is told; nothing was charged.',
+              lines: d.paidAt ? ['To cancel without a refund, use “Cancel, no refund” below instead.'] : [],
+              confirmLabel: d.paidAt ? 'Cancel and refund' : 'Cancel it',
+              run: () => db.dropins.cancel(d.id, true).then((o) => setUi(d.id, { msg: o.message }))
+            } }) }, d.paidAt ? 'Cancel & refund' : 'Cancel') : null,
+          canCancel && d.paidAt ? R.createElement('button', { type: 'button', className: 'btn btn-ghost dropin-cancel-norefund', disabled: u.busy,
+            onClick: () => run(d.id, () => db.dropins.cancel(d.id, false)) }, 'Cancel, no refund') : null,
+          claims.length ? R.createElement('a', { href: '#', style: { fontSize: '12px', marginLeft: 'auto' }, onClick: (e) => { e.preventDefault(); setA({ open: isOpen ? '' : d.id }); } }, (isOpen ? 'Hide' : 'Show') + ' claim log (' + claims.length + ')') : null),
+        isOpen ? R.createElement('ul', { className: 'dropin-log', style: { margin: 0, paddingLeft: '18px', fontSize: '12px' } }, claims.map((c) =>
+          R.createElement('li', { key: c.id }, new Date(c.at).toLocaleString() + ' · ' + name(c.tutorId) + ' ' + ({ claimed: 'claimed it', declined: 'passed', assigned: 'was assigned', released: 'was released (unpaid)' }[c.action] || c.action)))) : null);
+    };
+    return R.createElement('div', { className: 'admin-dropins' }, price, seg,
+      shown.length ? R.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } }, shown.map(row))
+        : R.createElement('p', { className: 'dropin-none', style: { fontSize: '14px', opacity: 0.65 } }, A.filter === 'open' ? 'No open drop-ins.' : 'Nothing here.'));
+  }
+
   renderAdminRequests(me, list, openPop) {
     const R = React, db = window.db, C = Component;
     const name = (id) => (db.getUser(id) || {}).name || '\u2014';
@@ -4567,7 +4799,7 @@ class Component extends DCLogic {
       const lastSent = x.invites.filter((i) => i.sentAt).map((i) => i.sentAt).sort((a, b) => b - a)[0];
       return {
         when: new Date(s.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + this.fmtSpan(s),
-        who: (s.members.length > 1 ? s.members.map((m) => nameOf(m.tuteeId)).join(', ') : nameOf(s.tuteeId)) + ' with ' + nameOf(s.tutorId),
+        who: (s.members.length > 1 ? s.members.map((m) => nameOf(m.tuteeId)).join(', ') : (s.guestLabel || nameOf(s.tuteeId))) + ' with ' + nameOf(s.tutorId),
         open: (e) => { if (e && e.preventDefault) e.preventDefault(); openPop(s.id); },
         hasStatus: s.status !== 'scheduled', statusLabel: st.label, statusStyle: 'background:' + st.bg + ';color:' + st.fg + ';border:1px solid ' + st.edge,
         inviteLabel: it[0] + (x.inviteState === 'partial' || x.inviteState === 'sent' ? ' (' + x.sentCount + '/' + x.wanted + ')' : ''), inviteStyle: it[1],
@@ -4582,7 +4814,7 @@ class Component extends DCLogic {
           setCal({ relBusy: Object.assign({}, this.state.cal.relBusy, { [s.id]: true }), relMsg: '' });
           const done = (msg) => setCal({ relBusy: Object.assign({}, this.state.cal.relBusy, { [s.id]: false }), relMsg: msg });
           db.reminders.resendInvite(s.id).then(
-            (out) => done('Invite resent for ' + nameOf(s.tuteeId) + ' with ' + nameOf(s.tutorId) + (out && out.sent != null ? ': ' + out.sent + ' sent' + (out.failed ? ', ' + out.failed + ' failed' : '') + (out.skipped ? ', ' + out.skipped + ' skipped' : '') : '') + '.'),
+            (out) => done('Invite resent for ' + (s.guestLabel || nameOf(s.tuteeId)) + ' with ' + nameOf(s.tutorId) + (out && out.sent != null ? ': ' + out.sent + ' sent' + (out.failed ? ', ' + out.failed + ' failed' : '') + (out.skipped ? ', ' + out.skipped + ' skipped' : '') : '') + '.'),
             (err) => done((err && err.message) || 'Could not resend the invite.')
           );
         }
@@ -4651,7 +4883,7 @@ class Component extends DCLogic {
         recipient: nameOf(r.recipientId),
         role: who ? (s && s.tutorId === r.recipientId ? 'tutor' : who.role === 'student' ? 'tutee' : who.role) : '',
         channel: r.channel === 'sms' ? 'SMS' : r.channel === 'email' ? 'Email' : r.channel,
-        session: (s ? nameOf(s.tutorId) + ' \u2192 ' + nameOf(s.tuteeId) + ' \u00b7 ' : '') + this.fmtStamp(r.sessionStartsAt),
+        session: (s ? nameOf(s.tutorId) + ' \u2192 ' + (s.guestLabel || nameOf(s.tuteeId)) + ' \u00b7 ' : '') + this.fmtStamp(r.sessionStartsAt),
         scheduled: this.fmtStamp(r.scheduledFor),
         sent: r.sentAt ? this.fmtStamp(r.sentAt) : '\u2014',
         status: st.label, statusStyle: st.style,
@@ -4864,9 +5096,9 @@ class Component extends DCLogic {
         const bottom = toPx(startMin + (s.end - s.start) / 60000);
         const L = lanes.get(s.id);
         return R.createElement('div', {
-          key: s.id, 'data-session': s.id, className: ST[s.status] && ST[s.status].hatch ? 'cal-req' : undefined,
-          draggable: g.canWrite && !(ST[s.status] && ST[s.status].hatch) ? 'true' : undefined,
-          onDragStart: g.canWrite && !(ST[s.status] && ST[s.status].hatch) ? (e) => {
+          key: s.id, 'data-session': s.id, className: ST[s.status] && ST[s.status].hatch ? 'cal-req' : s.guestBookingId ? 'cal-dropin' : undefined,
+          draggable: g.canWrite && !(ST[s.status] && ST[s.status].hatch) && !s.guestBookingId ? 'true' : undefined,
+          onDragStart: g.canWrite && !(ST[s.status] && ST[s.status].hatch) && !s.guestBookingId ? (e) => {
             this._calDrag = { id: s.id, grab: (e.clientY - e.currentTarget.getBoundingClientRect().top) / PX * 60 };
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', s.id);
@@ -4948,7 +5180,12 @@ class Component extends DCLogic {
     // who has never chosen a PIN. It comes before everything else.
     const guard = !!me && me.role !== 'admin' && me.pinSet === false && !window.ppaViewAs;
     const onSetup = !booting && (!!st.setup || guard);
-    const v = { isBooting: booting, isSetup: onSetup, isLogin: !booting && !me && !onSetup, isApp: !booting && !!me && !onSetup };
+    const guestBook = !booting && !me && !onSetup && !!st.guestBook;
+    const v = { isBooting: booting, isSetup: onSetup, isLogin: !booting && !me && !onSetup && !guestBook, isApp: !booting && !!me && !onSetup, isGuestBook: guestBook };
+    // Signed out at #book (019): the public drop-in widget, no account needed.
+    v.guestBookEl = guestBook ? React.createElement(PpaGuestBookHost, { key: 'gb-' + (st.guestBook.token || ''), token: st.guestBook.token, status: st.guestBook.status }) : null;
+    v.gbSignIn = (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ guestBook: null }); };
+    v.gbOpen = (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ guestBook: { token: '', status: '' } }); };
     // Decided at the bottom of this function, once the problem screen has said
     // whether this problem is allowed a calculator. Set here too, so the early
     // return below leaves no undefined hole.
@@ -5195,11 +5432,13 @@ class Component extends DCLogic {
     // Booking requests waiting on this tutor (018).
     const asked = me.role === 'tutor' ? db.collapseSessions(db.booking.open((s) => s.tutorId === me.id && s.status === 'requested')).length
       : me.role === 'admin' ? db.booking.open().length : 0;
+    // Guests' drop-in requests a tutor could still claim (019).
+    const dropinsOpen = me.role === 'tutor' ? db.dropins.open().length : 0;
     const linkDefs = me.role === 'student' ? [['Home', 'home', 'home'], ['My Modules', 'dash', 'library'], ['Calendar', 'calendar', 'calendar'], ['Book a session', 'book', 'book'], ['Error Log', 'errorLog', 'errors']]
       : me.role === 'parent' ? [['Home', 'home', 'home'], ['Calendar', 'calendar', 'calendar'], ['Book a session', 'book', 'book'], ['Progress', 'progress', 'results'], ['Sessions', 'psessions', 'logs']]
-      : me.role === 'tutor' ? [['Home', 'home', 'home'], ['My Students', 'students', 'students'], ['Calendar', 'calendar', 'calendar', unmarked + asked], ['Module Library', 'library', 'library'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Error Logs', 'errorLogs', 'errors']]
+      : me.role === 'tutor' ? [['Home', 'home', 'home'], ['My Students', 'students', 'students'], ['Calendar', 'calendar', 'calendar', unmarked + asked], ['Open requests', 'dropins', 'dropin', dropinsOpen], ['Module Library', 'library', 'library'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Error Logs', 'errorLogs', 'errors']]
       : [['Users', 'users', 'users'], ['Calendar', 'calendar', 'calendar', asked], ['Modules', 'modules', 'modules'], ['Assign', 'assign', 'assign'], ['Results', 'results', 'results'], ['Import', 'import', 'import'], ['Flagged', 'flagged', 'flag', flaggedNow], ['Session Logs', 'adminLogs', 'logs'], ['Finance', 'finance', 'finance', overdueNow], ['Error Logs', 'errorLogs', 'errors'], ['Development', 'dev', 'code']];
-    const activeOf = { progress: 'progress', psessions: 'psessions', book: 'book', dev: 'dev', home: 'home', calendar: 'calendar', dash: 'dash', students: 'students', profile: 'students', logs: 'students', library: 'library', assign: 'assign', results: 'results', users: 'users', modules: 'modules', editor: route.from === 'flagged' ? 'flagged' : 'modules', import: 'import', flagged: 'flagged', errorLog: 'errorLog', errorLogs: 'errorLogs', adminLogs: 'adminLogs', finance: 'finance' };
+    const activeOf = { dropins: 'dropins', progress: 'progress', psessions: 'psessions', book: 'book', dev: 'dev', home: 'home', calendar: 'calendar', dash: 'dash', students: 'students', profile: 'students', logs: 'students', library: 'library', assign: 'assign', results: 'results', users: 'users', modules: 'modules', editor: route.from === 'flagged' ? 'flagged' : 'modules', import: 'import', flagged: 'flagged', errorLog: 'errorLog', errorLogs: 'errorLogs', adminLogs: 'adminLogs', finance: 'finance' };
     // Resolved up here because the nav needs to know where the viewer was
     // opened from; the screens below read the same object.
     const inViewer = route.name === 'module' || route.name === 'problem';
@@ -5224,6 +5463,8 @@ class Component extends DCLogic {
     v.sProgress = route.name === 'progress' && me.role === 'parent';
     v.sPSessions = route.name === 'psessions' && me.role === 'parent';
     v.sBook = route.name === 'book' && (me.role === 'student' || me.role === 'parent');
+    v.sDropins = route.name === 'dropins' && me.role === 'tutor';
+    v.dropinsEl = v.sDropins ? this.renderTutorDropins(me) : null;
 
     // ---- parent: which child ----
     // Home, Progress, Sessions and Book show one child at a time; the
@@ -5325,6 +5566,7 @@ class Component extends DCLogic {
         };
       });
       v.ueLink = UE.link; v.onUeLink = fu('link');
+      v.ueBio = UE.bio || ''; v.onUeBio = fu('bio');
       const noLink = !String(UE.link || '').trim();
       v.ueLinkStyle = noLink ? 'border-color:#b3261e;background:#fbe5e3' : '';
       v.ueLinkHint = noLink ? 'Missing: sessions booked for this tutor without a link of their own will have no Join button.' : 'Their own Zoom / Meet room, used for any session booked without a link.';
@@ -5371,6 +5613,9 @@ class Component extends DCLogic {
           const linkErr = db.meetingLinkProblem(link);
           if (linkErr) { setUE({ err: linkErr }); return; }
           if (link !== (u.defaultMeetingLink || '')) patch.meetingLink = link;
+          const bio = String(cur.bio || '').trim();
+          if (bio.length > 600) { setUE({ err: 'Keep the bio under 600 characters.' }); return; }
+          if (bio !== (u.bio || '')) patch.bio = bio;
         }
         if (!Object.keys(patch).length) { this.setState({ userEdit: null }); return; }
         setUE({ busy: true, err: '' });
@@ -5927,7 +6172,8 @@ class Component extends DCLogic {
       v.lfBack = (e) => { if (e && e.preventDefault) e.preventDefault(); leave(); };
       v.lfBackLabel = from === 'students' ? '\u2190 My students' : from === 'calendar' ? '\u2190 Calendar' : from === 'home' ? '\u2190 Home' : '\u2190 Session logs';
       v.lfKicker = G.id ? 'Edit session log' : 'New session log';
-      v.lfTitle = tutee ? tutee.name : 'Session log';
+      const logSession = G.sessionId ? db.getSession(G.sessionId) : null;
+      v.lfTitle = tutee ? tutee.name : (logSession && logSession.guestLabel) || 'Session log';
       v.lfDate = G.sessionDate; v.onLfDate = fg('sessionDate');
       v.lfDuration = G.duration; v.onLfDuration = fg('duration');
       v.lfInitials = G.tutorInitials; v.onLfInitials = fg('tutorInitials');
@@ -6022,6 +6268,8 @@ class Component extends DCLogic {
       const nameOf = (id) => { const u = id && db.getUser(id); return u ? u.name : '\u2014'; };
       // A sheet whose tutor's account was deleted keeps their name (010).
       const tutorOfLog = (l) => { const u = l.tutorId && db.getUser(l.tutorId); return u ? u.name : (l.tutorName ? l.tutorName + ' (deleted)' : '\u2014'); };
+      // A drop-in's sheet (019) has no tutee; its session says who it was for.
+      const logWho = (l) => { const ss = !l.tuteeId && l.sessionId ? db.getSession(l.sessionId) : null; return ss && ss.guestLabel ? ss.guestLabel : nameOf(l.tuteeId); };
       const named = (role) => users.filter((u) => u.role === role).sort((a, b) => a.name.localeCompare(b.name));
       v.alTutor = A.tutor; v.onAlTutor = (e) => setA({ tutor: e.target.value });
       v.alTutorOpts = [{ id: '', label: 'All tutors' }].concat(named('tutor').map((u) => ({ id: u.id, label: u.name })));
@@ -6047,7 +6295,7 @@ class Component extends DCLogic {
       // field of the sheet rather than only the columns the table has room for.
       v.alExport = () => {
         const header = ['Tutee', 'Tutor'].concat(SESSION_FIELDS.map((f) => f.short), ['Status']);
-        const body = rows.map((l) => [nameOf(l.tuteeId), tutorOfLog(l)]
+        const body = rows.map((l) => [logWho(l), tutorOfLog(l)]
           .concat(SESSION_FIELDS.map((f) => (f.key === 'sessionDate' ? l.sessionDate : logValue(l, f.key))), [statusLabel(l)]));
         this.downloadCsv('session-logs-' + this.todayLocal() + '.csv', [header].concat(body));
       };
@@ -6055,7 +6303,7 @@ class Component extends DCLogic {
       v.alRows = rows.map((l) => ({
         parentVisible: l.status === 'submitted' && !!l.parentVisible,
         dateText: fmtLogDate(l.sessionDate),
-        tuteeName: nameOf(l.tuteeId), tutorName: tutorOfLog(l),
+        tuteeName: logWho(l), tutorName: tutorOfLog(l),
         duration: l.duration || '\u2014',
         progress: l.progressRating ? l.progressRating + ' / 5' : '\u2014',
         payment: paymentLabel(l.paymentStatus) || '\u2014',
@@ -6067,7 +6315,7 @@ class Component extends DCLogic {
       // opening does not push a nine-field block through the column layout.
       v.alOpenLogs = rows.filter((l) => isOpen(l.id)).map((l) => ({
         parentVisible: l.status === 'submitted' && !!l.parentVisible,
-        heading: nameOf(l.tuteeId) + ' \u00b7 ' + fmtLogDate(l.sessionDate),
+        heading: logWho(l) + ' \u00b7 ' + fmtLogDate(l.sessionDate),
         statusClass: statusClass(l), statusLabel: statusLabel(l),
         toggle: toggleLog(l.id),
         fields: logFields(l),
@@ -7037,6 +7285,8 @@ class Component extends DCLogic {
     const canSchedule = me.role === 'tutor' || me.role === 'admin';
     const setCal = (patch) => this.setState({ cal: Object.assign({}, this.state.cal, patch) });
     const personName = (id) => { const u = id && db.getUser(id); return u ? u.name : '\u2014'; };
+    // A drop-in (019) has no tutee: its label says who it is for.
+    const whoOf = (r) => (r.guestLabel ? r.guestLabel : personName(r.tuteeId));
     // A tutee's session with a tutor they have since moved on from: RLS no
     // longer returns that tutor's profile, so there is no name to show.
     const tutorName = (id) => { const u = id && db.getUser(id); return u ? u.name : (!staff ? 'a previous tutor' : '\u2014'); };
@@ -7047,9 +7297,9 @@ class Component extends DCLogic {
     const isGroupOf = (s) => membersOf(s).length > 1;
     const labelOf = (s) => {
       if (me.role === 'student') return tutorName(s.tutorId) + (s.groupId ? ' (group)' : '');
-      if (isParent) return personName(s.tuteeId) + ' \u00b7 ' + tutorName(s.tutorId);
+      if (isParent) return whoOf(s) + ' \u00b7 ' + tutorName(s.tutorId);
       const rows = membersOf(s);
-      return rows.length > 1 ? 'Group: ' + rows.map((r) => personName(r.tuteeId)).join(', ') : personName(s.tuteeId);
+      return rows.length > 1 ? 'Group: ' + rows.map((r) => whoOf(r)).join(', ') : whoOf(s);
     };
     const nowMs = Date.now();
     // Past, not cancelled or a no-show: a session that happened needs a sheet,
@@ -7073,8 +7323,8 @@ class Component extends DCLogic {
       uid: s.groupId && staff ? 'grp-' + s.groupId + '@peerprepacademy.com' : (s.icsUid || s.id + '@peerprepacademy.com'),
       start: s.start, end: s.end, cancelled: s.status === 'cancelled',
       summary: me.role === 'student' ? (s.groupId ? 'Group tutoring with ' : 'Tutoring with ') + tutorName(s.tutorId)
-        : isParent ? personName(s.tuteeId) + '\u2019s tutoring with ' + tutorName(s.tutorId)
-        : isGroupOf(s) ? 'Group tutoring: ' + membersOf(s).map((r) => personName(r.tuteeId)).join(', ') : 'Tutoring: ' + personName(s.tuteeId),
+        : isParent ? whoOf(s) + '\u2019s tutoring with ' + tutorName(s.tutorId)
+        : isGroupOf(s) ? 'Group tutoring: ' + membersOf(s).map((r) => whoOf(r)).join(', ') : 'Tutoring: ' + whoOf(s),
       location: s.meetingLink || s.location,
       description: [me.role === 'admin' ? 'Tutor: ' + personName(s.tutorId) : '', s.meetingLink ? 'Join: ' + s.meetingLink : '', s.notes].filter(Boolean).join('\n')
     });
@@ -7130,8 +7380,13 @@ class Component extends DCLogic {
       v.calTabRem = v.calIsAdmin && CAL.tab === 'reminders';
       v.calTabRel = v.calIsAdmin && CAL.tab === 'reliability';
       v.calTabReq = v.calIsAdmin && CAL.tab === 'requests';
-      v.calTabGrid = !v.calTabRem && !v.calTabRel && !v.calTabReq;
+      v.calTabDrop = v.calIsAdmin && CAL.tab === 'dropins';
+      v.calTabGrid = !v.calTabRem && !v.calTabRel && !v.calTabReq && !v.calTabDrop;
       v.calPickReq = () => setCal({ tab: 'requests' });
+      v.calPickDrop = () => { setCal({ tab: 'dropins' }); db.dropins.reload().catch(() => {}); };
+      const dropNeeds = v.calIsAdmin ? db.dropins.list().filter((d) => d.status === 'requested' || (d.status === 'paid' && !d.sessionId)).length : 0;
+      v.calDropLabel = 'Drop-ins' + (dropNeeds ? ' (' + dropNeeds + ')' : '');
+      v.calDropEl = v.calTabDrop ? this.renderAdminDropins(me) : null;
       const openReqs = v.calIsAdmin ? db.booking.open() : [];
       v.calReqLabel = 'Requests' + (openReqs.length ? ' (' + openReqs.length + ')' : '');
       v.calReqEl = v.calTabReq ? this.renderAdminRequests(me, openReqs, openPop) : null;
@@ -7213,6 +7468,7 @@ class Component extends DCLogic {
     v.hasCalPop = !!popS;
     v.popIsGroup = false; v.popMembers = [];
     v.popHasRequest = false; v.popRequestEl = null; v.popNotPending = true;
+    v.popCanCancel = true; v.popHasGuest = false; v.popGuestNote = '';
     if (popS) {
       const s = popS, stt = SST[s.status] || SST.scheduled;
       const members = s.members, isGroup = members.length > 1;
@@ -7232,8 +7488,8 @@ class Component extends DCLogic {
       v.popStatus = stt.label;
       v.popStatusStyle = 'background:' + stt.bg + ';color:' + stt.fg + ';border:1px solid ' + stt.edge;
       v.popTitle = me.role === 'student' ? (s.groupId ? 'Group session with ' : 'Session with ') + tutorName(s.tutorId)
-        : isParent ? personName(s.tuteeId) + ': session with ' + tutorName(s.tutorId)
-        : isGroup ? 'Group session \u00b7 ' + members.length + ' tutees' : personName(s.tuteeId);
+        : isParent ? whoOf(s) + ': session with ' + tutorName(s.tutorId)
+        : isGroup ? 'Group session \u00b7 ' + members.length + ' tutees' : whoOf(s);
       v.popWhen = new Date(s.start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
       v.popTime = this.fmtSpan(s) + ' (' + Math.round((s.end - s.start) / 60000) + ' min)';
       v.popTutorLine = me.role === 'admin' ? 'Tutor: ' + personName(s.tutorId) : '';
@@ -7313,6 +7569,18 @@ class Component extends DCLogic {
       v.popHasRequest = pending;
       v.popRequestEl = pending ? this.renderRequestPanel(s, me) : null;
       v.popNotPending = !pending;
+
+      // A drop-in (019): marked like any session, but its time, tutor and
+      // cancellation belong to the guest's booking (Calendar → Drop-ins).
+      if (s.guestBookingId) {
+        v.popHasGuest = true;
+        v.popGuestNote = me.role === 'admin' ? 'Drop-in booked and paid online. Cancel or refund it under Calendar \u2192 Drop-ins.'
+          : 'Drop-in booked and paid online. To cancel or move it, mark it \u201cNeed to reschedule\u201d or ask the coordinator.';
+        v.popCanWrite = false; v.popCanCancel = false; v.popCanCancelFuture = false; v.popHasSeries = false;
+        v.popComplete = act(() => db.setSessionStatus([s.id], 'completed'));
+        v.popNoShow = act(() => db.setSessionStatus([s.id], 'no_show'));
+        v.popReopen = act(() => db.setSessionStatus([s.id], 'scheduled'));
+      }
       if (pending) {
         v.popCanWrite = false; v.popIsScheduled = false; v.popCanReopen = false; v.popCanCancelFuture = false; v.popCanLog = false;
         v.popHasConfirm = false; v.popCanConfirm = false; v.popCanReschedule = false; v.popHasJoin = false; v.popHasLoc = false;
@@ -7325,7 +7593,7 @@ class Component extends DCLogic {
         const mst = SST[m.status] || SST.scheduled, mls = rowLogState(m);
         const to = (status) => act(() => db.setSessionStatus([m.id], status));
         return {
-          name: personName(m.tuteeId),
+          name: whoOf(m),
           statusLabel: mst.label,
           statusStyle: 'background:' + mst.bg + ';color:' + mst.fg + ';border:1px solid ' + mst.edge + (m.status === 'cancelled' ? ';text-decoration:line-through' : ''),
           logDone: !!(mls && mls.done), logNeeded: !!(mls && !mls.done),
@@ -7557,7 +7825,7 @@ class Component extends DCLogic {
         .sort((a, b) => a.start - b.start);
       const hero = mine[0] || null;
       const nameOf = (x) => (isTutor
-        ? membersOf(x).map((r) => personName(r.tuteeId)).join(', ')
+        ? membersOf(x).map((r) => whoOf(r)).join(', ')
         : tutorName(x.tutorId));
       v.hHas = !!hero; v.hEmpty = !hero;
       v.hEmptyIcon = this.icon('calendar', 56);

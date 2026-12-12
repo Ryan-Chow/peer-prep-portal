@@ -66,6 +66,9 @@
     sessions: new Map(),    // id -> UI calendar session
     avail: new Map(),       // id -> UI availability block
     bookingCfg: new Map(),  // tutor id -> booking settings (admin only)
+    dropins: new Map(),     // 019: guest bookings (tutor: dropin_requests; admin: the table)
+    dropinClaims: [],       // admin: booking_claims, newest first
+    dropinCfg: null,        // admin: dropin_settings
     // Admin only. `loaded` stays false (with `error`) on a project without
     // migration 012, so the Finance tab can say why it is empty.
     fin: newFin(),
@@ -109,7 +112,7 @@
     S.meId = null;
     S.users.clear(); S.modules.clear(); S.assignments.clear(); S.subs.clear();
     S.errors.clear(); S.sprofiles.clear(); S.logs.clear();
-    S.sessions.clear(); S.avail.clear(); S.bookingCfg.clear();
+    S.sessions.clear(); S.avail.clear(); S.bookingCfg.clear(); S.dropins.clear(); S.dropinClaims = []; S.dropinCfg = null;
     S.fin = newFin();
     S.rem = newRem();
     S.links = [];
@@ -132,7 +135,9 @@
       pinSet: row.pin_set !== false,
       setupSentAt: row.setup_sent_at ? Date.parse(row.setup_sent_at) : null,
       setupExpires: row.setup_token_expires ? Date.parse(row.setup_token_expires) : null,
-      defaultMeetingLink: row.default_meeting_link || ''
+      defaultMeetingLink: row.default_meeting_link || '',
+      // 019: a few lines for the drop-in "You're matched" email.
+      bio: row.bio || ''
     });
   }
 
@@ -346,7 +351,11 @@
       changeNote: text(row.change_note),
       proposedStart: msOrNull(row.proposed_starts_at),
       proposedEnd: msOrNull(row.proposed_ends_at),
-      estimatedCents: row.estimated_cents == null ? null : Number(row.estimated_cents)
+      estimatedCents: row.estimated_cents == null ? null : Number(row.estimated_cents),
+      // 019: a drop-in has no tutee (tuteeId null); guestLabel is who it is
+      // for, "Drop-in · Leo". Only the server makes one.
+      guestBookingId: row.guest_booking_id || '',
+      guestLabel: text(row.guest_label)
     });
   }
 
@@ -486,6 +495,7 @@
     logs.forEach(putSessionLog);
     sessions.forEach(putSession);
     avail.forEach(putAvailability);
+    await loadDropins(false);
   }
 
   // A parent (017) reads through three views and a few policies, never the
@@ -549,6 +559,7 @@
     S.plinks = await allRows('parent_tutees', { order: ['parent_id', 'tutee_id'] }).catch(() => []);
     // Quietly empty without 018.
     (await allRows('tutor_booking_settings', { order: ['tutor_id'] }).catch(() => [])).forEach(putBookingCfg);
+    await loadDropins(true);
 
     profs.forEach(putUser);
     S.links = links;
@@ -1401,6 +1412,7 @@
     if (patch.email != null) body.email = patch.email;
     if (patch.username != null) body.username = patch.username;
     if (patch.meetingLink !== undefined) body.default_meeting_link = patch.meetingLink || '';
+    if (patch.bio !== undefined) body.bio = patch.bio || '';
     if (patch.tutorId !== undefined) body.tutor_id = patch.tutorId || '';
     if (patch.tuteeIds !== undefined) body.tutee_ids = patch.tuteeIds;
     if (patch.contactEmail !== undefined) body.contact_email = patch.contactEmail || '';
@@ -1681,7 +1693,8 @@
 
     const row = Object.assign(logColumns(next), {
       id: id,
-      tutee_id: next.tuteeId,
+      // Null for a drop-in's sheet (019), which hangs off its session instead.
+      tutee_id: next.tuteeId || null,
       // Pinned by the insert policy to the caller anyway; sent explicitly so an
       // admin editing someone else's log does not rewrite its author.
       tutor_id: next.tutorId || null,
@@ -1752,6 +1765,58 @@
     return new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]) + (plusDays || 0), Math.floor(t / 60), t % 60).getTime();
   }
   const dayDiff = (fromISO, toISO) => Math.round((atLocal(toISO, '12:00') - atLocal(fromISO, '12:00')) / DAY_MS);
+
+  // ---- drop-ins (019) --------------------------------------------------------
+  // A tutor reads dropin_requests (open ones, minus guest contact details, and
+  // their own); an admin reads the table, the claim log and the settings.
+  // Every change goes through claim-booking, which sends the mail.
+
+  function putDropin(r) {
+    S.dropins.set(r.id, {
+      id: r.id, status: r.status, subject: text(r.subject), notes: text(r.notes), studentName: text(r.student_name),
+      guestName: text(r.guest_name), guestEmail: text(r.guest_email),
+      start: Date.parse(r.starts_at), end: Date.parse(r.ends_at), slots: Number(r.slots) || 1,
+      priceCents: r.price_cents == null ? null : Number(r.price_cents),
+      tutorId: r.tutor_id || '', sessionId: r.session_id || '',
+      matchedAt: msOrNull(r.matched_at), claimExpiresAt: msOrNull(r.claim_expires_at), paidAt: msOrNull(r.paid_at),
+      refundCents: Number(r.refund_cents) || 0, cancelReason: text(r.cancel_reason), createdAt: msOrNull(r.created_at),
+      paymentIntent: text(r.stripe_payment_intent), releasedCount: Number(r.released_count) || 0
+    });
+  }
+  // Quietly empty on a project without 019.
+  async function loadDropins(isAdmin) {
+    const [list, claims, cfgRow] = await Promise.all([
+      sb.from(isAdmin ? 'guest_bookings' : 'dropin_requests').select('*').order('starts_at', { ascending: true }).limit(1000),
+      isAdmin ? sb.from('booking_claims').select('*').order('created_at', { ascending: false }).limit(1000) : { data: [] },
+      isAdmin ? sb.from('dropin_settings').select('*').maybeSingle() : { data: null }
+    ]);
+    S.dropins.clear();
+    if (!list.error) (list.data || []).forEach(putDropin);
+    S.dropinClaims = (claims.data || []).map((c) => ({ id: c.id, bookingId: c.booking_id, tutorId: c.tutor_id || '', action: c.action, at: msOrNull(c.created_at) }));
+    S.dropinCfg = cfgRow && cfgRow.data ? { priceCents: Number(cfgRow.data.price_cents) || 2999, raw: cfgRow.data } : null;
+  }
+  async function reloadDropins() {
+    const me = S.meId && S.users.get(S.meId);
+    await loadDropins(!!me && me.role === 'admin');
+    notify();
+  }
+  const dropinList = () => Array.from(S.dropins.values()).sort((a, b) => a.start - b.start);
+  // What a tutor can still claim.
+  const openDropins = () => dropinList().filter((d) => d.status === 'requested' && d.start > Date.now() && !d.tutorId);
+  async function dropinAct(body, fallback) {
+    try {
+      return await callFn('claim-booking', body, fallback);
+    } finally {
+      await reloadDropins().catch(() => {});
+    }
+  }
+  async function saveDropinPrice(cents) {
+    const n = Math.round(Number(cents));
+    if (!(n >= 100 && n <= 100000)) throw new Error('Enter a price between $1 and $1,000.');
+    const { error } = await sb.from('dropin_settings').update({ price_cents: n }).eq('id', true);
+    if (error) throw fail('saveDropinPrice', error);
+    await reloadDropins();
+  }
 
   const fmtWhen = (ms) => new Date(ms).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -2074,7 +2139,9 @@
     }
     next.forEach((n) => S.sessions.set(n.id, n));
     notify();
-    const { error } = await sb.from('sessions').upsert(next.map(sessionRow));
+    // An update, not an upsert: a drop-in (019) has no tutee, so the insert
+    // half of an upsert would fail its policy.
+    const { error } = await sb.from('sessions').update({ status: status }).in('id', next.map((n) => n.id));
     if (error) {
       before.forEach((b) => S.sessions.set(b.id, b));
       notify();
@@ -2357,6 +2424,7 @@
       sessionId: r.session_id || '',
       tuteeId: r.tutee_id || '',
       tutorId: r.tutor_id || '',
+      guestLabel: text(r.guest_label),
       date: text(r.session_date),
       minutes: Number(r.duration_min) || 0,
       billed: Number(r.billed_cents) || 0,
@@ -3203,6 +3271,21 @@
       saveSettings: saveBookingSettings
     },
 
+    dropins: {
+      list: dropinList,
+      open: openDropins,
+      get: (id) => S.dropins.get(id) || null,
+      claims: (id) => S.dropinClaims.filter((c) => !id || c.bookingId === id),
+      settings: () => S.dropinCfg,
+      reload: reloadDropins,
+      claim: (id) => dropinAct({ action: 'claim', booking_id: id }, 'Could not claim it'),
+      pass: (id) => dropinAct({ action: 'pass', booking_id: id }, 'Could not pass on it'),
+      assign: (id, tutorId) => dropinAct({ action: 'assign', booking_id: id, tutor_id: tutorId }, 'Could not assign it'),
+      cancel: (id, refund) => dropinAct({ action: 'cancel', booking_id: id, refund: refund !== false }, 'Could not cancel it'),
+      reoffer: (id) => dropinAct({ action: 'reoffer', booking_id: id }, 'Could not offer it again'),
+      savePrice: saveDropinPrice
+    },
+
     getAvailability: availabilityOf,
     addAvailability: addAvailability,
     removeAvailability: removeAvailability,
@@ -3259,6 +3342,7 @@
       'createSessions', 'updateSessions', 'setSessionStatus', 'confirmSession', 'requestReschedule', 'moveSession', 'deleteSession',
       'addAvailability', 'removeAvailability'].forEach((k) => { if (typeof window.db[k] === 'function') window.db[k] = refuse; });
     ['request', 'answer', 'saveSettings'].forEach((k) => { window.db.booking[k] = refuse; });
+    ['claim', 'pass', 'assign', 'cancel', 'reoffer', 'savePrice'].forEach((k) => { window.db.dropins[k] = refuse; });
     ['savePrefs', 'requestVerification', 'cancelPendingEmail', 'sendTest', 'resendInvite', 'saveSchedule', 'resend', 'runNow']
       .forEach((k) => { if (typeof window.db.reminders[k] === 'function') window.db.reminders[k] = refuse; });
     const describeLink = window.db.reminders.linkAction;

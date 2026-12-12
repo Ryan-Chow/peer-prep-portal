@@ -25,7 +25,8 @@ import {
   actionLink, emailAdmins, esc, fmtDay, fmtShort, fmtTime, isE164, isLink, isSyntheticEmail, PORTAL_URL, relDay,
   renderReminder, sameSecret, secretKeys, sendEmail, serviceClient, signToken, smsProvider,
 } from '../_shared/reminders.ts';
-import { ensureNonce, ORGANIZER, profileNames, reconcile, SESSION_COLS, SessionRow, uidsFor } from '../_shared/invites.ts';
+import { ensureNonce, ORGANIZER, profileNames, reconcile, SESSION_COLS, SessionRow, tuteeLabel, uidsFor } from '../_shared/invites.ts';
+import { Booking, loadBooking, notifyTutors, sendAllSet, sendExpired, tellTutor, whenShort, whenText } from '../_shared/guest.ts';
 
 interface Reminder {
   id: string;
@@ -83,7 +84,7 @@ async function deliverOne(admin: SupabaseClient, r: Reminder, s: Session | undef
     forTutor,
     recipientName: nameOf(who),
     tutorName: nameOf(people.get(s.tutor_id)),
-    tuteeNames: forTutor ? (coming.length ? coming : [s]).map((m) => nameOf(people.get(m.tutee_id))) : [nameOf(who.role === 'parent' ? people.get(s.tutee_id) : who)],
+    tuteeNames: forTutor ? (coming.length ? coming : [s]).map((m) => tuteeLabel(m, people)) : [nameOf(who.role === 'parent' ? people.get(s.tutee_id) : who)],
     forChild: who.role === 'parent' ? nameOf(people.get(s.tutee_id)) : undefined,
     startsAt: s.starts_at, endsAt: s.ends_at, location: join || (s.location ?? ''),
     joinLink: join || undefined,
@@ -175,8 +176,8 @@ async function deliver(admin: SupabaseClient, list: Reminder[], now: Date) {
   }
 
   const personIds = new Set<string>(list.map((r) => r.recipient_id));
-  for (const s of sessions.values()) { personIds.add(s.tutor_id); personIds.add(s.tutee_id); }
-  for (const g of groups.values()) for (const m of g) personIds.add(m.tutee_id);
+  for (const s of sessions.values()) { personIds.add(s.tutor_id); if (s.tutee_id) personIds.add(s.tutee_id); }
+  for (const g of groups.values()) for (const m of g) if (m.tutee_id) personIds.add(m.tutee_id);
   const [{ data: pRows, error: pErr }, { data: nRows, error: nErr }] = await Promise.all([
     admin.from('profiles').select('id, display_name, username, role, active').in('id', [...personIds]),
     admin.from('notification_prefs').select('*').in('profile_id', [...new Set(list.map((r) => r.recipient_id))]),
@@ -263,7 +264,7 @@ async function escalate(admin: SupabaseClient, now: Date): Promise<number> {
     const s = rows[0];
     const names = await profileNames(admin, [s.tutor_id, ...rows.map((r) => r.tutee_id)]);
     await emailAdmins(admin, 'Unconfirmed: ' + names.get(s.tutor_id) + ' — ' + fmtShort(s.starts_at), [
-      names.get(s.tutor_id) + ' has not confirmed their session with ' + rows.map((r) => names.get(r.tutee_id)).join(', ') +
+      names.get(s.tutor_id) + ' has not confirmed their session with ' + rows.map((r) => r.guest_label || names.get(r.tutee_id)).join(', ') +
         ' ' + relDay(s.starts_at, now) + ' at ' + fmtTime(s.starts_at) + '.',
       'The confirmation request went out and nobody has answered. It shows as Unconfirmed on the calendar until they confirm.',
     ], [[PORTAL_URL + '/#log=' + s.id, 'Open it in the portal']]);
@@ -307,13 +308,50 @@ async function run(admin: SupabaseClient, source: string) {
   const problems: string[] = [];
   try { escalated = await escalate(admin, now); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
   try { invites = await inviteSweep(admin); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
+  let dropins: Awaited<ReturnType<typeof guestPass>> | null = null;
+  try { dropins = await guestPass(admin, now); } catch (e) { problems.push('drop-ins: ' + (e instanceof Error ? e.message : String(e))); }
   const summary = {
     at: started, finished_at: new Date().toISOString(), source, queued: Number(sync.data) || 0, claimed: claimed.length, ...tally,
-    escalated, invites, expired: Number(expire.data) || 0, problems: problems.length ? problems : undefined,
+    escalated, invites, expired: Number(expire.data) || 0, dropins, problems: problems.length ? problems : undefined,
   };
   const { error } = await admin.from('reminder_settings').upsert({ key: 'last_run', value: summary, updated_at: summary.finished_at });
   if (error) console.error('[send-reminders] could not record the run', error.message);
   return summary;
+}
+
+// ---- drop-ins (019) -----------------------------------------------------------
+
+// Requests nobody claimed in time expire (the guest and the admins are told);
+// claims nobody paid for go back to every tutor; a paid guest gets EMAIL 3
+// again an hour before. A project without 019 skips all of it.
+async function guestPass(admin: SupabaseClient, now: Date) {
+  const { data, error } = await admin.rpc('guest_expire', { p_now: now.toISOString() });
+  if (error) {
+    if (/guest_expire/.test(error.message)) return null;
+    throw new Error('guest_expire: ' + error.message);
+  }
+  const out = { expired: 0, released: 0, reminded: 0 };
+  for (const id of (data?.expired ?? []) as string[]) {
+    const b = await loadBooking(admin, { id });
+    if (b && await sendExpired(admin, b)) out.expired++;
+  }
+  for (const r of (data?.released ?? []) as { id: string; tutor_id: string | null }[]) {
+    const b = await loadBooking(admin, { id: r.id });
+    if (!b) continue;
+    out.released++;
+    await tellTutor(admin, r.tutor_id, 'Released: ' + b.subject + ', ' + whenShort(b),
+      ['The family didn’t pay in time for the drop-in you claimed (' + whenText(b) + '), so it went back to the open requests. Your time is free again.']);
+    await notifyTutors(admin, b, true);
+  }
+  const { data: soon } = await admin.from('guest_bookings').select('*').eq('status', 'scheduled').is('guest_reminded_at', null)
+    .gt('starts_at', now.toISOString()).lte('starts_at', new Date(now.getTime() + 3600e3).toISOString());
+  for (const b of (soon ?? []) as Booking[]) {
+    const { data: claimed } = await admin.from('guest_bookings').update({ guest_reminded_at: now.toISOString() })
+      .eq('id', b.id).is('guest_reminded_at', null).select('id');
+    // Paid in the last 45 minutes: the "You're all set" mail just went.
+    if (claimed?.length && Date.parse(b.paid_at ?? '') < now.getTime() - 45 * 60e3 && await sendAllSet(admin, b, true)) out.reminded++;
+  }
+  return out;
 }
 
 // ---- callers ---------------------------------------------------------------

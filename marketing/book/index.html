@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a Drop-in Session | Peer Prep Academy</title>
+<meta name="description" content="Book a one-off tutoring session with a Peer Prep Academy tutor. No account needed; you only pay once a tutor is matched.">
+<link rel="canonical" href="https://peerprepacademy.com/book/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1d1f20; --accent: #34506e; --sage: #7fa88a; --warm: #c97a24; --paper: #f6f8f6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: Barlow, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { background: #fff; border-bottom: 1px solid #dde5df; }
+  .bar { max-width: 1120px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); text-decoration: none; }
+  .bar nav a { color: var(--accent); font-size: 15px; margin-left: 18px; text-decoration: none; }
+  .bar nav a:hover { text-decoration: underline; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 16px 56px; }
+  h1 { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: clamp(30px, 5vw, 42px); margin: 0 0 6px; color: var(--accent); }
+  .lede { margin: 0 0 6px; font-size: 17px; max-width: 680px; }
+  .how { display: flex; gap: 10px 22px; flex-wrap: wrap; margin: 14px 0 24px; padding: 0; list-style: none; font-size: 14px; color: #4b555e; }
+  .how li::before { content: counter(step); counter-increment: step; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 7px; border-radius: 50%; background: var(--sage); color: #fff; font-size: 12px; font-weight: 600; }
+  .how { counter-reset: step; }
+  footer { text-align: center; font-size: 13px; color: #6b747c; padding: 0 16px 32px; }
+  footer a { color: inherit; }
+  noscript { display: block; padding: 16px; background: #fff; border: 1px solid #dde5df; border-radius: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="/">Peer Prep Academy</a>
+    <nav><a href="/">Home</a><a href="https://portal.peerprepacademy.com/">Student sign-in</a></nav>
+  </div>
+</header>
+<main>
+  <h1>Book a drop-in session</h1>
+  <p class="lede">One-off help from a Peer Prep tutor, online, in 30-minute blocks. No account needed.</p>
+  <ol class="how">
+    <li>Pick a time</li>
+    <li>We match you with a tutor</li>
+    <li>Pay once you’re matched</li>
+    <li>Join from your email</li>
+  </ol>
+  <div id="ppa-book"></div>
+  <noscript>This page needs JavaScript to show the calendar. You can also email us to book a session.</noscript>
+</main>
+<footer>Questions? Reply to any of our emails. &middot; <a href="/">peerprepacademy.com</a></footer>
+
+<script src="https://portal.peerprepacademy.com/guest-book.js?v=19"></script>
+<script>
+  // The publishable key is safe in a page: every table refuses it, and the
+  // guest-book functions check Turnstile and a signed token themselves.
+  window.PpaGuestBook.mount(document.getElementById('ppa-book'), {
+    functionsUrl: 'https://zyugzsscxhcmzbxpsglv.supabase.co/functions/v1',
+    apiKey: 'sb_publishable_Hj-UMVIRtNI_OJsmxsDXyA_HdFhHZK0',
+    turnstileSiteKey: '0x4AAAAAAGr-7HTLoM0pSioe',
+    priceCents: 2999
+  });
+</script>
+</body>
+</html>

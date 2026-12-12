@@ -17,6 +17,8 @@
 //   prop_accept / prop_decline  the booker answering the tutor's new time
 //             All four carry the session's awaiting_since, so once anyone
 //             has answered, the other links say so and do nothing.
+//   dropin_claim / dropin_pass  a tutor taking or passing on a guest's
+//             drop-in request (019); the first claim wins
 //
 // No sign-in: the token is the authority, and it is narrow and short-lived.
 //
@@ -25,6 +27,7 @@
 
 import { cors, json } from '../_shared/admin.ts';
 import { fmtDay, fmtTime, serviceClient, verifyToken } from '../_shared/reminders.ts';
+import { claimStep, lengthText, loadBooking, whenText } from '../_shared/guest.ts';
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -116,6 +119,32 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .in('id', open.map((m) => m.id)).eq('status', 'scheduled');
     if (error) return json({ error: 'Could not mark it: ' + error.message }, 500);
     return json({ kind, what, state: 'done', message: 'Marked as needing a new time. The coordinator has been told and will be in touch.' });
+  }
+
+  if (p.a === 'dropin_claim' || p.a === 'dropin_pass') {
+    const b = await loadBooking(admin, { id: p.b });
+    if (!b) return json({ error: 'That request no longer exists.' }, 404);
+    const { data: actor } = await admin.from('profiles').select('active, role').eq('id', p.r).maybeSingle();
+    if (!actor || actor.active === false || actor.role !== 'tutor') return json({ error: 'This account is deactivated.' }, 403);
+    const kind = p.a;
+    const what = 'Drop-in: ' + b.subject + ', ' + whenText(b) + ' (' + lengthText(b.slots) + ')' + (b.student_name ? ' for ' + b.student_name : '');
+    if (b.tutor_id === p.r && b.status !== 'requested') {
+      return json({ kind, what, state: 'done', message: b.status === 'matched' ? 'It’s yours: the family has the payment link.' : 'It’s yours.' });
+    }
+    if (b.status !== 'requested') {
+      return json({ kind, what, state: 'done', message: ['cancelled', 'expired'].includes(b.status) ? 'This request was ' + b.status + '.' : 'Already claimed.' });
+    }
+    if (Date.parse(b.starts_at) <= Date.now()) return json({ kind, what, state: 'done', message: 'That time has passed.' });
+    if (!confirm) {
+      return json({ kind, what, state: 'ready', label: kind === 'dropin_claim' ? 'Claim' : 'Pass',
+        message: kind === 'dropin_claim' ? 'The family is sent a payment link; it goes on your calendar once they pay.' : 'You won’t be asked about this one again.' });
+    }
+    try {
+      const out = await claimStep(admin, b.id, p.r, kind === 'dropin_claim' ? 'claim' : 'pass');
+      return json({ kind, what, state: 'done', message: out.message });
+    } catch (e) {
+      return json({ error: 'Could not save it: ' + (e instanceof Error ? e.message : String(e)) }, 500);
+    }
   }
 
   if (p.a === 'req_accept' || p.a === 'req_decline' || p.a === 'prop_accept' || p.a === 'prop_decline') {
