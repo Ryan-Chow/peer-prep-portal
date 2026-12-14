@@ -545,6 +545,46 @@ of the new tables or views is readable by `anon`.
   admin Calendar → **Drop-ins** (`renderAdminDropins`), and a tutor **Bio**
   in Edit tutor (`profiles.bio`, shown to the guest when matched).
 
+## Record-only tutees
+
+Migration 020. `profiles.record_only` marks a student kept for scheduling and
+billing only. They are never emailed, never sign in, and are in no reminder,
+invite or notification path. Sessions, logs, tutor and parent links, rates and
+finance treat them as any tutee.
+
+- **The account** is a real auth user plus a `tutee` profile, with a random
+  password, `pin_set = false`, no setup link, and a made-up sign-in address,
+  `<slug>-<6 chars>@tutees.peerprepacademy.com` (`TUTEE_EMAIL_DOMAIN`;
+  `recordOnlyEmail()` in `_shared/setup.ts`). `isSyntheticEmail()` covers this
+  domain and the tutors', so `sendEmail()` refuses both. `db.js` gives the UI a
+  blank `email` and `recordOnly: true`, so the address never shows.
+- **Creating:** `create-user` with `kind: 'tutee', record_only: true`. The
+  flag travels in the auth metadata, so `handle_new_user` and
+  `profiles_make_prefs` set it and leave `contact_email` null in one
+  transaction. `send_setup` and `setup_link` refuse these accounts.
+- **Upgrade** (give portal access): `update-user` with `record_only: false`
+  and a real `email` in the same call. It sets the sign-in and contact email,
+  then mints and mails a welcome setup link. Their upcoming sessions are not
+  re-invited until one changes or an admin presses Resend invite; reminders
+  start by themselves.
+- **Making someone record only** is refused once they have set a PIN.
+  Otherwise their email is replaced, the password is scrambled, and their
+  setup link, queued reminders and invite rows are removed.
+- **Who skips them:**
+  - `reminders_sync` never queues one, and `send-reminders` skips any left over
+  - `reconcile()` and `sendConfirmedNotices()` in `_shared/invites.ts`, which
+    write no `session_invites` row for them
+  - `_shared/booking.ts`, `setupAddress()` and `complete-setup`
+  - `session-action` does not promise the tutor that the tutee was told
+  - `sessions_missing_invites`, so the sweep does not chase a row nobody will
+    ever be invited to
+
+  The tutor's invite, confirmation and reminders, and a linked parent's mail,
+  go out as usual. **New mail to a tutee must check `record_only` too.**
+- **UI:** "Record only" on New tutee and Edit tutee, a grey badge wherever a
+  tutee is listed or picked, a filter chip on the Users tab, and "Add email to
+  give portal access" in place of Resend invite / Copy setup link / Reset PIN.
+
 ## Conventions
 
 - Data-layer scripts belong in the real `<head>`, never in `<helmet>`.

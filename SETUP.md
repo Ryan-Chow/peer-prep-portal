@@ -282,3 +282,38 @@ What changes for people:
     package prepayment, that income is not counted twice in revenue.
   - A refund is a "Refund" expense. If the tutor's pay was still owed, it
     is set to $0.
+
+# Record-only tutees (020)
+
+Students you only track for sessions and billing. They have no email and no
+portal login, and nothing is ever sent to them.
+
+1. **Run `migrations/020_record_only_tutees.sql` first**, before deploying.
+   The functions below read the new column. The root `migration.sql` is the
+   same file, and it is safe to run again.
+2. **Secrets:** none needed. `TUTEE_EMAIL_DOMAIN` is optional and defaults to
+   `tutees.peerprepacademy.com`. Never give that domain a real inbox.
+3. **Deploy:**
+
+   ```sh
+   npx supabase functions deploy create-user
+   npx supabase functions deploy update-user
+   npx supabase functions deploy notification-prefs
+   npx supabase functions deploy send-reminders      --no-verify-jwt
+   npx supabase functions deploy send-session-invite --no-verify-jwt
+   npx supabase functions deploy session-action      --no-verify-jwt
+   npx supabase functions deploy complete-setup      --no-verify-jwt
+   ```
+
+   The other functions share these files but behave the same, so they can wait
+   for their next deploy.
+4. **Push the portal** (script versions are `?v=20`).
+
+How to use it:
+
+- **Add one:** Users → New tutee → tick **Record only**. Only a name is needed.
+- **Give them access later:** **Add email to give portal access** on their row.
+  Saving emails them a setup link, and everything already logged stays theirs.
+- **Make an existing tutee record only:** Edit → tick **Record only**. This
+  works until they have set a PIN.
+- **Parents** can still be linked, and get their own invites and reminders.

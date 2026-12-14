@@ -64,7 +64,7 @@ export async function sendBookingNotices(admin: SupabaseClient, op: string, chan
   for (const l of (links ?? []) as { parent_id: string; tutee_id: string }[]) parentsOf.set(l.tutee_id, [...(parentsOf.get(l.tutee_id) ?? []), l.parent_id]);
   const people = [...new Set(rows.flatMap((r) => [r.tutor_id, r.tutee_id, r.requested_by ?? r.tutee_id]))].filter(Boolean);
   const [{ data: pRows }, { data: cRows }] = await Promise.all([
-    admin.from('profiles').select('id, display_name, username, role, active').in('id', people),
+    admin.from('profiles').select('id, display_name, username, role, active, record_only').in('id', people),
     admin.from('notification_prefs').select('profile_id, contact_email, contact_email_verified_at').in('profile_id', people),
   ]);
   const who = new Map(((pRows ?? []) as Person[]).map((p) => [p.id, p]));
@@ -72,7 +72,7 @@ export async function sendBookingNotices(admin: SupabaseClient, op: string, chan
   const emailOf = (id: string) => {
     const p = who.get(id), c = contact.get(id);
     const e = (c?.contact_email ?? '').trim().toLowerCase();
-    return p?.active && e && c?.contact_email_verified_at && !isSyntheticEmail(e) ? e : '';
+    return p?.active && !p.record_only && e && c?.contact_email_verified_at && !isSyntheticEmail(e) ? e : '';
   };
 
   let sent = 0, first = true;
@@ -89,7 +89,7 @@ export async function sendBookingNotices(admin: SupabaseClient, op: string, chan
     const to = toTutor ? r.tutor_id : booker;
     const email = emailOf(to);
     if (!email) {
-      console.warn('[booking] no verified email for', to, kind, r.id);
+      if (!who.get(to)?.record_only) console.warn('[booking] no verified email for', to, kind, r.id);
       continue;
     }
     const hi = '<p>Hi ' + esc(nameOf(who.get(to))) + ',</p>';

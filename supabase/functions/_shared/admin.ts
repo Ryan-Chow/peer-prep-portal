@@ -95,6 +95,8 @@ export interface Target {
   username: string | null;
   email: string | null;
   active: boolean;
+  pin_set: boolean;
+  record_only: boolean;
 }
 
 // The account an admin is acting on. Admins themselves are out of reach: one
@@ -107,7 +109,7 @@ export async function loadTarget(admin: SupabaseClient, callerId: string, id: un
 
   const { data, error } = await admin
     .from('profiles')
-    .select('id, role, display_name, username, email, active')
+    .select('id, role, display_name, username, email, active, pin_set, record_only')
     .eq('id', targetId)
     .maybeSingle();
   if (error) return json({ error: 'Could not look that account up.' }, 500);

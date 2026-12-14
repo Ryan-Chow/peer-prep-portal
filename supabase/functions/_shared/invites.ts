@@ -26,7 +26,8 @@ export interface SessionRow {
 }
 export const SESSION_COLS = 'id, tutor_id, tutee_id, starts_at, ends_at, location, meeting_link, notes, status, group_id, ics_uid, confirmed_at, confirmation_token, confirmed_notified_at, created_at, guest_label';
 
-export interface Person { id: string; display_name: string | null; username: string | null; role: string; active: boolean }
+// record_only (020): a tutee kept for scheduling and billing. Never mailed.
+export interface Person { id: string; display_name: string | null; username: string | null; role: string; active: boolean; record_only?: boolean }
 export interface Contact { profile_id: string; contact_email: string | null; contact_email_verified_at: string | null }
 interface InviteRow {
   id: string; ics_uid: string; recipient_id: string; session_id: string | null; sequence: number;
@@ -239,7 +240,7 @@ export async function reconcile(admin: SupabaseClient, uids: Iterable<string>, f
   for (const list of parentsOf.values()) list.forEach((id) => personIds.add(id));
   const ids = [...personIds];
   const [{ data: pRows }, { data: cRows }] = await Promise.all([
-    admin.from('profiles').select('id, display_name, username, role, active').in('id', ids),
+    admin.from('profiles').select('id, display_name, username, role, active, record_only').in('id', ids),
     admin.from('notification_prefs').select('profile_id, contact_email, contact_email_verified_at').in('profile_id', ids),
   ]);
   const people = new Map(((pRows ?? []) as Person[]).map((p) => [p.id, p]));
@@ -265,6 +266,10 @@ export async function reconcile(admin: SupabaseClient, uids: Iterable<string>, f
     }
 
     for (const job of jobs) {
+      // Nobody to invite, so no row either: a skipped one would read as a
+      // problem on the Reliability tab. The tutor and any parents are still
+      // in the list.
+      if (people.get(job.recipientId)?.record_only) continue;
       const had = held.find((i) => i.recipient_id === job.recipientId) ?? null;
       const who = people.get(job.recipientId);
       const c = contacts.get(job.recipientId);
@@ -452,7 +457,7 @@ export async function sendConfirmedNotices(admin: SupabaseClient, rowIds: string
   const parentsOf = await parentsOfTutees(admin, due.map((r) => r.tutee_id));
   const ids = [...new Set(due.flatMap((r) => [r.tutor_id, r.tutee_id, ...(parentsOf.get(r.tutee_id) ?? [])]))].filter(Boolean);
   const [{ data: pRows }, { data: cRows }] = await Promise.all([
-    admin.from('profiles').select('id, display_name, username, role, active').in('id', ids),
+    admin.from('profiles').select('id, display_name, username, role, active, record_only').in('id', ids),
     admin.from('notification_prefs').select('profile_id, contact_email, contact_email_verified_at').in('profile_id', ids),
   ]);
   const people = new Map(((pRows ?? []) as Person[]).map((p) => [p.id, p]));
@@ -471,7 +476,7 @@ export async function sendConfirmedNotices(admin: SupabaseClient, rowIds: string
     for (const rid of [r.tutee_id, ...(parentsOf.get(r.tutee_id) ?? [])].filter(Boolean)) {
       const who = people.get(rid), c = contacts.get(rid);
       const email = (c?.contact_email ?? '').trim().toLowerCase();
-      if (!who?.active || !email || !c?.contact_email_verified_at || isSyntheticEmail(email)) continue;
+      if (!who?.active || who.record_only || !email || !c?.contact_email_verified_at || isSyntheticEmail(email)) continue;
       const line = rid === r.tutee_id
         ? 'Confirmed: ' + tutor + ' will see you ' + relDay(r.starts_at) + ' at ' + fmtTime(r.starts_at) + '.'
         : 'Confirmed: ' + tutor + ' will see ' + kid + ' ' + relDay(r.starts_at) + ' at ' + fmtTime(r.starts_at) + '.';

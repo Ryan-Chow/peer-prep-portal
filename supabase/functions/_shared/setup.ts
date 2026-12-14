@@ -6,7 +6,7 @@
 // new link replaces the old one.
 
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { esc, isEmail, isSyntheticEmail, PORTAL_URL, sendEmail } from './reminders.ts';
+import { esc, isEmail, isSyntheticEmail, PORTAL_URL, sendEmail, TUTEE_EMAIL_DOMAIN } from './reminders.ts';
 
 export const WELCOME_TTL_MS = 7 * 24 * 3600 * 1000;
 export const RESET_TTL_MS = 24 * 3600 * 1000;
@@ -24,6 +24,15 @@ const randomToken = () => {
 // A password nobody knows, for an account whose owner has not chosen a PIN.
 export const randomPassword = () => randomToken() + 'Aa1!';
 
+// The sign-in address of a record-only tutee (020), which nobody reads:
+// "Zoë O'Brien" -> zoe-o-brien-k3x9qa@tutees…
+export function recordOnlyEmail(name: string): string {
+  const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').slice(0, 32).replace(/^-+|-+$/g, '') || 'student';
+  const suffix = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => (b % 36).toString(36)).join('');
+  return `${slug}-${suffix}@${TUTEE_EMAIL_DOMAIN}`;
+}
+
 export async function mintSetupLink(admin: SupabaseClient, profileId: string, ttlMs: number): Promise<{ link: string; expires: string }> {
   const token = randomToken();
   const expires = new Date(Date.now() + ttlMs).toISOString();
@@ -34,7 +43,7 @@ export async function mintSetupLink(admin: SupabaseClient, profileId: string, tt
   return { link: PORTAL_URL + '/#setup=' + token, expires };
 }
 
-export interface SetupProfile { id: string; role: string; display_name: string | null; username: string | null; email: string | null; active: boolean }
+export interface SetupProfile { id: string; role: string; display_name: string | null; username: string | null; email: string | null; active: boolean; record_only?: boolean }
 
 // What the person types on the sign-in card: a tutor's username, a tutee's
 // or parent's email address.
@@ -42,8 +51,9 @@ export const loginIdentifier = (p: SetupProfile) => (p.role === 'tutor' ? p.user
 
 // Where a setup link may be mailed: an address proven to be theirs. A tutee's
 // sign-in address is one (an admin typed it in); a tutor's is synthetic, so
-// only a verified contact email will do.
+// only a verified contact email will do. A record-only tutee has none.
 export async function setupAddress(admin: SupabaseClient, p: SetupProfile): Promise<string | null> {
+  if (p.record_only) return null;
   const { data: prefs } = await admin.from('notification_prefs')
     .select('contact_email, contact_email_verified_at').eq('profile_id', p.id).maybeSingle();
   const contact = (prefs?.contact_email ?? '').trim().toLowerCase();

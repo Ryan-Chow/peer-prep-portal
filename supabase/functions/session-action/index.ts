@@ -89,7 +89,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       ? await admin.from('sessions').select('id, tutee_id, status, confirmed_at').eq('group_id', s.group_id)
       : { data: [{ id: s.id, tutee_id: s.tutee_id, status: s.status, confirmed_at: s.confirmed_at }] };
     const members = (rows ?? []) as { id: string; tutee_id: string; status: string; confirmed_at: string | null }[];
-    const { data: names } = await admin.from('profiles').select('id, display_name, username').in('id', members.map((m) => m.tutee_id));
+    const { data: names } = await admin.from('profiles').select('id, display_name, username, record_only').in('id', members.map((m) => m.tutee_id));
     const nameOf = (id: string) => { const n = (names ?? []).find((x) => x.id === id); return (n && (n.display_name || n.username)) || 'a tutee'; };
     const what = (members.length > 1 ? 'Group session with ' + members.map((m) => nameOf(m.tutee_id)).join(', ') : 'Session with ' + nameOf(s.tutee_id)) +
       ', ' + fmtDay(s.starts_at) + ' at ' + fmtTime(s.starts_at);
@@ -104,7 +104,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const { error } = await admin.from('sessions').update({ confirmed_at: new Date().toISOString(), confirmed_by: p.r })
         .in('id', open.map((m) => m.id)).eq('status', 'scheduled').is('confirmed_at', null);
       if (error) return json({ error: 'Could not confirm it: ' + error.message }, 500);
-      return json({ kind, what, state: 'done', message: 'Confirmed. Your ' + (open.length > 1 ? 'tutees get' : 'tutee gets') + ' a note that you will be there.' });
+      // A record-only tutee gets no note, so none is promised.
+      const told = open.filter((m) => !(names ?? []).find((x) => x.id === m.tutee_id)?.record_only).length;
+      return json({ kind, what, state: 'done', message: told ? 'Confirmed. Your ' + (told > 1 ? 'tutees get' : 'tutee gets') + ' a note that you will be there.' : 'Confirmed. Thank you.' });
     }
 
     if (members.some((m) => m.status === 'needs_reschedule')) {

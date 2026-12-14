@@ -5,6 +5,7 @@
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
 export const TUTOR_EMAIL_DOMAIN = (Deno.env.get('TUTOR_EMAIL_DOMAIN') ?? 'tutors.peerprepacademy.com').toLowerCase();
+export const TUTEE_EMAIL_DOMAIN = (Deno.env.get('TUTEE_EMAIL_DOMAIN') ?? 'tutees.peerprepacademy.com').trim().toLowerCase();
 export const PORTAL_URL = (Deno.env.get('PORTAL_URL') ?? 'https://portal.peerprepacademy.com').replace(/\/+$/, '');
 export const REMINDER_TZ = Deno.env.get('REMINDER_TIMEZONE') ?? 'America/Los_Angeles';
 const FROM = Deno.env.get('REMINDER_FROM') ?? 'Peer Prep Academy <noreply@peerprepacademy.com>';
@@ -39,9 +40,10 @@ export function sameSecret(a: string, b: string): boolean {
 }
 
 export const isEmail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) && v.length <= 254;
-// The sign-in address of a tutor. It reaches nobody, so nothing is ever sent
-// to it, whatever ends up in contact_email.
-export const isSyntheticEmail = (v: string) => v.toLowerCase().endsWith('@' + TUTOR_EMAIL_DOMAIN);
+// The sign-in address of a tutor, or of a record-only tutee (020). It reaches
+// nobody, so nothing is ever sent to it, whatever ends up in contact_email.
+export const isSyntheticEmail = (v: string) =>
+  [TUTOR_EMAIL_DOMAIN, TUTEE_EMAIL_DOMAIN].some((d) => v.trim().toLowerCase().endsWith('@' + d));
 export const isE164 = (v: string) => /^\+[1-9][0-9]{6,14}$/.test(v);
 
 // ---- signed links ----------------------------------------------------------

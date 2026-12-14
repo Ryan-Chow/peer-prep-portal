@@ -125,7 +125,10 @@
       id: row.id,
       role: uiRole(row.role),
       name: row.display_name || row.username || row.email || '\u2014',
-      email: row.email || '',
+      // 020: a student kept for sessions and billing only. Their sign-in
+      // address is made up and reaches nobody, so no screen shows it.
+      recordOnly: row.record_only === true,
+      email: row.record_only === true ? '' : row.email || '',
       username: row.username || '',
       // Missing on a project that has not run 010 yet, which is the same as
       // every account being active.
@@ -1338,7 +1341,8 @@
   }
 
   // No PIN: the person chooses their own through the setup link. Resolves to
-  // { id, setup_link, emailed_to, warning }.
+  // { id, setup_link, emailed_to, warning }. A record-only tutee (020) has no
+  // email and gets no link: both come back null.
   async function createUser(u) {
     const kind = dbRole(u.role) === 'tutor' ? 'tutor' : u.role === 'parent' ? 'parent' : 'tutee';
     const body = { kind: kind, display_name: u.name };
@@ -1347,7 +1351,8 @@
       if (u.contactEmail) body.contact_email = u.contactEmail;
       if (u.meetingLink) body.default_meeting_link = u.meetingLink;
     } else {
-      body.email = u.email;
+      if (kind === 'tutee' && u.recordOnly) body.record_only = true;
+      else body.email = u.email;
       if (kind === 'tutee' && u.tutorId) body.tutor_id = u.tutorId;
       if (kind === 'parent' && u.tuteeIds && u.tuteeIds.length) body.tutee_ids = u.tuteeIds;
     }
@@ -1403,13 +1408,15 @@
   }
 
   // patch: any of { name, email, username, tutorId, tuteeIds, contactEmail,
-  // meetingLink }. Only the
+  // meetingLink, recordOnly }. Resolves to the function's answer, which for
+  // recordOnly: false is { setup_link, emailed_to, warning }. Only the
   // keys present are sent, and the function leaves the rest alone. A reload
   // follows because the change can move links, rename, and readdress at once.
   async function updateUser(userId, patch) {
     const body = { user_id: userId };
     if (patch.name != null) body.display_name = patch.name;
     if (patch.email != null) body.email = patch.email;
+    if (patch.recordOnly !== undefined) body.record_only = !!patch.recordOnly;
     if (patch.username != null) body.username = patch.username;
     if (patch.meetingLink !== undefined) body.default_meeting_link = patch.meetingLink || '';
     if (patch.bio !== undefined) body.bio = patch.bio || '';
@@ -1419,7 +1426,7 @@
     // Reloaded even on failure: the function writes auth, then the profile,
     // then the links, and a refusal part-way leaves the earlier steps done.
     try {
-      await callFn('update-user', body, 'Could not save those changes');
+      return await callFn('update-user', body, 'Could not save those changes');
     } finally {
       await load();
       notify();

@@ -12,17 +12,17 @@
      runs twice. Two Supabase clients in one tab race over the same session. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 
-<!-- ?v=N is bumped, on all five together, whenever any of them changes. There
+<!-- ?v=N is bumped, on all six together, whenever any of them changes. There
      is no build step to fingerprint them, and GitHub Pages serves a .js with a
      ten-minute cache: without this a returning tab can run a new index.html
      against an old db.js and call a function that does not exist yet. They
      move as one version because they are one layer. -->
-<script src="config.js?v=19"></script>
-<script src="supabaseClient.js?v=19"></script>
-<script src="importer.js?v=19"></script>
-<script src="db.js?v=19"></script>
-<script src="finance.js?v=19"></script>
-<script src="guest-book.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="supabaseClient.js?v=20"></script>
+<script src="importer.js?v=20"></script>
+<script src="db.js?v=20"></script>
+<script src="finance.js?v=20"></script>
+<script src="guest-book.js?v=20"></script>
 </head>
 <body>
 <x-dc>
@@ -395,6 +395,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .tag-accent { background: var(--color-accent-100); color: var(--color-accent-800); }
 .tag-accent-2 { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
 .tag-neutral { background: var(--color-neutral-100); color: var(--color-neutral-800); }
+.tag-record { border: 1px solid var(--color-neutral-400); background: var(--color-neutral-200); padding: 1px 7px; }
 .tag-outline { border: 1px solid var(--color-accent); color: var(--color-accent); }
 
 /* — navigation — */
@@ -1523,7 +1524,7 @@ textarea.input { min-height: 90px; resize: vertical; }
         <sc-for list="{{students}}" as="s" hint-placeholder-count="3">
           <div class="card blueprint" style="display:flex;flex-direction:column;gap:10px">
             <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-            <div class="card-title">{{s.name}}</div>
+            <div class="card-title">{{s.name}}<sc-if value="{{s.recordOnly}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral tag-record" style="margin-left:6px" title="Tracked for sessions and billing only: no email, no portal login">Record only</span></sc-if></div>
             <div style="font-size:12px;opacity:0.6">{{s.email}}</div>
             <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>{{s.progressText}}</span><span style="opacity:0.6">{{s.count}}</span></div>
             <div style="height:6px;border:1px solid var(--color-neutral-300)"><div style="height:100%;background:var(--color-accent);width:{{s.pctW}}"></div></div>
@@ -1787,7 +1788,7 @@ textarea.input { min-height: 90px; resize: vertical; }
         <div class="field"><label>Students</label>
           <div style="display:flex;flex-direction:column;gap:6px">
             <sc-for list="{{tutees}}" as="t" hint-placeholder-count="3">
-              <label class="radio" style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" checked="{{t.checked}}" sc-camel-on-change="{{t.toggle}}"><span class="dot"></span><span>{{t.name}}</span><span style="font-size:12px;opacity:0.5">{{t.sub}}</span></label>
+              <label class="radio" style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" checked="{{t.checked}}" sc-camel-on-change="{{t.toggle}}"><span class="dot"></span><span>{{t.name}}<sc-if value="{{t.recordOnly}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral tag-record" style="margin-left:6px" title="Tracked for sessions and billing only: no email, no portal login">Record only</span></sc-if></span><span style="font-size:12px;opacity:0.5">{{t.sub}}</span></label>
             </sc-for>
           </div>
         </div>
@@ -1899,9 +1900,13 @@ textarea.input { min-height: 90px; resize: vertical; }
           <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
           <div class="card-kicker">New tutee</div>
           <div class="field"><label>Name</label><input class="input" value="{{sName}}" sc-camel-on-change="{{onSName}}"></div>
-          <div class="field"><label>Email (required)</label><input class="input" type="email" value="{{sEmail}}" sc-camel-on-change="{{onSEmail}}">
-            <span style="font-size:12px;opacity:0.6;margin-top:4px">They sign in with it, and their welcome email goes there. They choose their own PIN.</span>
-          </div>
+          <label class="radio" style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" class="s-record" checked="{{sRecordOnly}}" sc-camel-on-change="{{onSRecordOnly}}"><span class="dot"></span><span>Record only (no email, no portal login)</span></label>
+          <sc-if value="{{sRecordOnly}}" hint-placeholder-val="{{false}}"><p class="s-record-note" style="margin:0;font-size:12px;opacity:0.6">Use this for students you only track for sessions and billing.</p></sc-if>
+          <sc-if value="{{sWithEmail}}" hint-placeholder-val="{{true}}">
+            <div class="field"><label>Email (required)</label><input class="input s-email" type="email" value="{{sEmail}}" sc-camel-on-change="{{onSEmail}}">
+              <span style="font-size:12px;opacity:0.6;margin-top:4px">They sign in with it, and their welcome email goes there. They choose their own PIN.</span>
+            </div>
+          </sc-if>
           <div class="field"><label>Tutor</label>
             <sc-raw-select class="input" value="{{sTutor}}" sc-camel-on-change="{{onSTutor}}">
               <sc-for list="{{sTutorOpts}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
@@ -1940,15 +1945,17 @@ textarea.input { min-height: 90px; resize: vertical; }
       <sc-if value="{{hasUMsg}}" hint-placeholder-val="{{false}}"><p style="margin:0 0 20px;font-size:13px;border-left:2px solid var(--color-accent);padding-left:10px">{{uMsg}}</p></sc-if>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px">
         <h2 style="margin:0">Tutees</h2>
+        <button type="button" class="{{recFilterClass}}" style="padding:2px 12px;font-size:12px" aria-pressed="{{recFilterPressed}}" sc-camel-on-click="{{toggleRecFilter}}">{{recFilterLabel}}</button>
         <button type="button" class="btn btn-secondary bulk-link" style="padding:4px 12px;font-size:13px;margin-left:auto" sc-camel-on-click="{{openBulkLink}}">Link parents…</button>
       </div>
+      <sc-if value="{{noRecRows}}" hint-placeholder-val="{{false}}"><p style="font-size:14px;opacity:0.65">No record-only tutees.</p></sc-if>
       <div style="overflow-x:auto;margin-bottom:32px">
         <sc-raw-table class="table">
           <sc-raw-thead><sc-raw-tr><sc-raw-th>Name</sc-raw-th><sc-raw-th>Email</sc-raw-th><sc-raw-th>Tutor</sc-raw-th><sc-raw-th>Parents</sc-raw-th><sc-raw-th>Account</sc-raw-th><sc-raw-th></sc-raw-th></sc-raw-tr></sc-raw-thead>
           <sc-raw-tbody>
             <sc-for list="{{studentRows}}" as="r" hint-placeholder-count="4">
               <sc-raw-tr>
-                <sc-raw-td><span style="{{r.nameStyle}}">{{r.name}}</span><sc-if value="{{r.inactive}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral" style="margin-left:6px">Deactivated</span></sc-if><sc-if value="{{r.noEmail}}" hint-placeholder-val="{{false}}"> <span class="tag tag-noemail" style="margin-left:6px;border:1px solid #8a5a00;background:#fdf3dc;color:#5c3d00" title="{{r.noEmailTitle}}">{{r.noEmailLabel}}</span></sc-if></sc-raw-td>
+                <sc-raw-td><span style="{{r.nameStyle}}">{{r.name}}</span><sc-if value="{{r.recordOnly}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral tag-record" style="margin-left:6px" title="Tracked for sessions and billing only: no email, no portal login">Record only</span></sc-if><sc-if value="{{r.inactive}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral" style="margin-left:6px">Deactivated</span></sc-if><sc-if value="{{r.noEmail}}" hint-placeholder-val="{{false}}"> <span class="tag tag-noemail" style="margin-left:6px;border:1px solid #8a5a00;background:#fdf3dc;color:#5c3d00" title="{{r.noEmailTitle}}">{{r.noEmailLabel}}</span></sc-if></sc-raw-td>
                 <sc-raw-td class="text-muted">{{r.email}}</sc-raw-td>
                 <sc-raw-td><sc-raw-select class="input" style="max-width:180px;padding:4px 8px" value="{{r.tutorId}}" aria-label="{{r.tutorAria}}" disabled="{{r.inactive}}" sc-camel-on-change="{{r.onLink}}">
                   <sc-for list="{{r.options}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
@@ -1962,6 +1969,7 @@ textarea.input { min-height: 90px; resize: vertical; }
                   <sc-if value="{{r.canInvite}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" title="{{r.inviteTitle}}" sc-camel-on-click="{{r.resendInvite}}">Resend invite</button></sc-if>
                   <sc-if value="{{r.canCopy}}" hint-placeholder-val="{{false}}"><button type="button" class="{{r.copyClass}}" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" sc-camel-on-click="{{r.copyLink}}">{{r.copyLabel}}</button></sc-if>
                   <sc-if value="{{r.canReset}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" sc-camel-on-click="{{r.resetPin}}">Reset PIN</button></sc-if>
+                  <sc-if value="{{r.canAddEmail}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" sc-camel-on-click="{{r.addEmail}}">Add email to give portal access</button></sc-if>
                   <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" sc-camel-on-click="{{r.edit}}">Edit</button>
                   <sc-if value="{{r.inactive}}" hint-placeholder-val="{{false}}"><button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px" disabled="{{r.busy}}" sc-camel-on-click="{{r.reactivate}}">Reactivate</button></sc-if>
                   <button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px;color:#8c1d18" sc-camel-on-click="{{r.del}}">Delete</button>
@@ -2502,7 +2510,7 @@ textarea.input { min-height: 90px; resize: vertical; }
           <sc-if value="{{fmRosterEmpty}}" hint-placeholder-val="{{false}}"><div style="font-size:13px;opacity:0.65">{{fmRosterEmptyText}}</div></sc-if>
           <div class="cal-roster" style="display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;font-size:14px">
             <sc-for list="{{fmTuteeOpts}}" as="o" hint-placeholder-count="2">
-              <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="fmTutee" value="{{o.id}}" checked="{{o.on}}" sc-camel-on-change="{{o.toggle}}">{{o.label}}</label>
+              <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="fmTutee" value="{{o.id}}" checked="{{o.on}}" sc-camel-on-change="{{o.toggle}}">{{o.label}}<sc-if value="{{o.recordOnly}}" hint-placeholder-val="{{false}}"> <span class="tag tag-neutral tag-record" style="margin-left:6px" title="Tracked for sessions and billing only: no email, no portal login">Record only</span></sc-if></label>
             </sc-for>
           </div>
           <sc-if value="{{fmHasRosterHint}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;opacity:0.65;margin-top:4px">{{fmRosterHint}}</div></sc-if>
@@ -2577,7 +2585,11 @@ textarea.input { min-height: 90px; resize: vertical; }
         <div class="card-title">{{ueTitle}}</div>
         <div class="field"><label for="ue-name">Display name</label><input id="ue-name" class="input" value="{{ueName}}" sc-camel-on-change="{{onUeName}}"></div>
         <sc-if value="{{ueIsTutee}}" hint-placeholder-val="{{false}}">
-          <div class="field"><label for="ue-email">Email</label><input id="ue-email" class="input" type="email" value="{{ueEmail}}" sc-camel-on-change="{{onUeEmail}}"></div>
+          <label class="radio" style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="ue-record" checked="{{ueRecordOnly}}" disabled="{{ueRecordLocked}}" sc-camel-on-change="{{onUeRecordOnly}}"><span class="dot"></span><span>Record only (no email, no portal login)</span></label>
+          <sc-if value="{{ueHasRecordNote}}" hint-placeholder-val="{{false}}"><p class="ue-record-note" style="margin:0;font-size:12px;opacity:0.65">{{ueRecordNote}}</p></sc-if>
+          <sc-if value="{{ueWithEmail}}" hint-placeholder-val="{{true}}">
+            <div class="field"><label for="ue-email">Email</label><input id="ue-email" class="input" type="email" value="{{ueEmail}}" sc-camel-on-change="{{onUeEmail}}"></div>
+          </sc-if>
           <div class="field"><label for="ue-tutor">Tutor</label>
             <sc-raw-select id="ue-tutor" class="input" value="{{ueTutor}}" sc-camel-on-change="{{onUeTutor}}">
               <sc-for list="{{ueTutorOpts}}" as="o"><option value="{{o.id}}">{{o.label}}</option></sc-for>
@@ -2612,7 +2624,7 @@ textarea.input { min-height: 90px; resize: vertical; }
             </div>
           </div>
         </sc-if>
-        <p style="margin:0;font-size:12px;opacity:0.65">{{uePinNote}}</p>
+        <sc-if value="{{ueHasPinNote}}" hint-placeholder-val="{{true}}"><p style="margin:0;font-size:12px;opacity:0.65">{{uePinNote}}</p></sc-if>
         <sc-if value="{{ueHasErr}}" hint-placeholder-val="{{false}}"><p style="margin:0;font-size:13px;color:#8c1d18;border-left:2px solid #8c1d18;padding-left:10px">{{ueErr}}</p></sc-if>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button type="button" class="btn btn-ghost" sc-camel-on-click="{{ueClose}}">Cancel</button>
@@ -2879,7 +2891,7 @@ class Component extends DCLogic {
     assign: this.blankAssign(),
     // tSetup / sSetup: the setup link of the account just created, for the
     // Copy button under its message.
-    admin: { tName: '', tUsername: '', tContact: '', tLink: '', tMsg: '', tBusy: false, tSetup: '', tCopied: false, sName: '', sEmail: '', sTutor: '', sMsg: '', sBusy: false, sSetup: '', sCopied: false, pName: '', pEmail: '', pKids: {}, pKidFilter: '', pMsg: '', pBusy: false, pSetup: '', pCopied: false, mTitle: '', mSubject: '', uMsg: '', busy: {} },
+    admin: { tName: '', tUsername: '', tContact: '', tLink: '', tMsg: '', tBusy: false, tSetup: '', tCopied: false, sName: '', sEmail: '', sRecordOnly: false, recFilter: false, sTutor: '', sMsg: '', sBusy: false, sSetup: '', sCopied: false, pName: '', pEmail: '', pKids: {}, pKidFilter: '', pMsg: '', pBusy: false, pSetup: '', pCopied: false, mTitle: '', mSubject: '', uMsg: '', busy: {} },
     editor: { title: '', subject: '', editing: null, msg: '' },
     imp: this.blankImport(),
     // One confirmation dialog serves every destructive action; the object in
@@ -3455,8 +3467,18 @@ class Component extends DCLogic {
       contact: (db.reminders.prefsOf(id) || {}).contactEmail || '',
       link: u ? u.defaultMeetingLink || '' : '',
       bio: u ? u.bio || '' : '',
+      recordOnly: !!(u && u.recordOnly),
       tutorId: tutor ? tutor.id : '', tutees: tutees, busy: false, err: ''
     };
+  }
+
+  // "Add email to give portal access" on a record-only tutee: the Edit dialog
+  // with the box already unticked and the cursor where the email goes.
+  openGiveAccess(id) {
+    this.setState({ userEdit: Object.assign(this.blankUserEdit(id), { recordOnly: false }) }, () => setTimeout(() => {
+      const el = document.getElementById('ue-email');
+      if (el) el.focus();
+    }, 0));
   }
 
   // Deactivate is the default, so the destructive choice is always the one
@@ -4735,9 +4757,11 @@ class Component extends DCLogic {
     const leadMs = sch.confirmLeadHours * 3600000;
     const info = occ.map((s) => {
       const cs = this.confirmState(s);
-      const invites = RM.invitesReady() ? RM.invitesForSession(s.id) : [];
-      // Everyone who should have the event: each tutee, and the tutor.
-      const wanted = s.members.length + 1;
+      // Everyone who should have the event: each tutee, and the tutor. A
+      // record-only tutee (020) is never invited, so is not missing one.
+      const isRec = (id) => !!(id && (db.getUser(id) || {}).recordOnly);
+      const invites = RM.invitesReady() ? RM.invitesForSession(s.id).filter((i) => !isRec(i.recipientId)) : [];
+      const wanted = s.members.filter((m) => !isRec(m.tuteeId)).length + 1;
       const sent = invites.filter((i) => i.status === 'sent' && i.method === 'REQUEST');
       const failed = invites.filter((i) => i.status === 'failed');
       const skipped = invites.filter((i) => i.status === 'skipped');
@@ -5392,7 +5416,7 @@ class Component extends DCLogic {
       v.devCountText = people.length + (people.length === 1 ? ' person' : ' people');
       v.devMsg = D.msg || D.logErr || ''; v.devHasMsg = !!v.devMsg;
       v.devPeople = people.map((u) => ({
-        name: u.name, role: u.role === 'tutor' ? 'Tutor' : u.role === 'parent' ? 'Parent' : 'Tutee', login: u.role === 'tutor' ? u.username || '\u2014' : u.email || '\u2014',
+        name: u.name, role: u.role === 'tutor' ? 'Tutor' : u.role === 'parent' ? 'Parent' : 'Tutee', login: u.role === 'tutor' ? u.username || '\u2014' : u.recordOnly ? 'Record only' : u.email || '\u2014',
         busy: D.busy === u.id,
         view: () => {
           setD({ busy: u.id, msg: '' });
@@ -5543,6 +5567,16 @@ class Component extends DCLogic {
       v.ueIsTutee = UE.role === 'student'; v.ueIsTutor = UE.role === 'tutor'; v.ueIsParent = UE.role === 'parent';
       v.ueBookingEl = v.ueIsTutor ? this.renderBookingSettings(UE.id) : null;
       v.ueEmail = UE.email; v.onUeEmail = fu('email');
+      // 020. Ticking it is refused by update-user once they have a PIN, so the
+      // box is locked then rather than failing on save.
+      v.ueRecordOnly = v.ueIsTutee && !!UE.recordOnly; v.ueWithEmail = !v.ueRecordOnly;
+      v.ueRecordLocked = !ueUser.recordOnly && ueUser.pinSet;
+      v.onUeRecordOnly = (e) => setUE({ recordOnly: !!e.target.checked, err: '' });
+      v.ueRecordNote = v.ueRecordLocked ? 'They have set a PIN and use the portal, so they can\u2019t be made record only.'
+        : ueUser.recordOnly && !UE.recordOnly ? 'Saving emails them a link to set up their portal account.'
+        : UE.recordOnly && !ueUser.recordOnly ? 'Saving removes their email and stops any setup link already sent. They get no more invites or reminders.'
+        : UE.recordOnly ? 'Tracked for sessions and billing. Untick to add an email and give them portal access.' : '';
+      v.ueHasRecordNote = !!v.ueRecordNote;
       const curTutor = v.ueIsTutee ? db.tutorOf(UE.id) : null;
       const activeTutors = db.getUsers().filter((u) => u.role === 'tutor' && u.active).sort(byName);
       v.ueTutor = UE.tutorId; v.onUeTutor = fu('tutorId');
@@ -5573,6 +5607,7 @@ class Component extends DCLogic {
       v.ueLinkHintStyle = noLink ? 'color:#8c1d18' : 'opacity:0.6';
       v.uePinNote = ueUser.pinSet ? 'Admins do not set PINs. Use Reset PIN on the Users tab to send them a link to choose a new one.'
         : 'They have not chosen a PIN yet. Use Resend invite or Copy setup link on the Users tab.';
+      v.ueHasPinNote = !ueUser.recordOnly && !UE.recordOnly;
       v.ueErr = UE.err; v.ueHasErr = !!UE.err;
       v.ueBusy = UE.busy;
       v.ueSaveLabel = UE.busy ? 'Saving\u2026' : 'Save changes';
@@ -5588,9 +5623,12 @@ class Component extends DCLogic {
         if (!name) { setUE({ err: 'A display name is required.' }); return; }
         if (name !== u.name) patch.name = name;
         if (cur.role === 'student') {
-          const email = cur.email.trim().toLowerCase();
-          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setUE({ err: 'Enter a valid email address.' }); return; }
-          if (email !== String(u.email || '').toLowerCase()) patch.email = email;
+          if (!!cur.recordOnly !== u.recordOnly) patch.recordOnly = !!cur.recordOnly;
+          if (!cur.recordOnly) {
+            const email = cur.email.trim().toLowerCase();
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setUE({ err: u.recordOnly ? 'Add their email: they sign in with it and their invite goes there.' : 'Enter a valid email address.' }); return; }
+            if (email !== String(u.email || '').toLowerCase()) patch.email = email;
+          }
           const was = db.tutorOf(cur.id);
           if ((cur.tutorId || '') !== (was ? was.id : '')) patch.tutorId = cur.tutorId || '';
         }
@@ -5620,9 +5658,12 @@ class Component extends DCLogic {
         if (!Object.keys(patch).length) { this.setState({ userEdit: null }); return; }
         setUE({ busy: true, err: '' });
         db.updateUser(cur.id, patch).then(
-          () => {
+          (out) => {
             this.setState({ userEdit: null });
             setAdminMsg('Saved changes to \u201c' + name + '\u201d.'
+              + (patch.recordOnly === true ? ' They are record only now.' : '')
+              + (out && out.emailed_to ? ' Invite sent to ' + out.emailed_to + '; the link works for 7 days.' : '')
+              + (out && out.warning ? ' ' + out.warning : '')
               + (patch.username ? ' They now sign in as \u201c' + patch.username + '\u201d.' : ''));
           },
           (err) => setUE({ busy: false, err: (err && err.message) || 'Could not save those changes.' })
@@ -6089,7 +6130,7 @@ class Component extends DCLogic {
         const age = logAge(s.id);
         const mods = as.filter((a) => db.getModule(a.moduleId));
         return {
-          name: s.name, email: s.email,
+          name: s.name, email: s.email, recordOnly: s.recordOnly,
           count: plural(as.length, 'assignment'),
           progressText: answered + '/' + total + ' answered',
           pctW: (total ? Math.round(100 * answered / total) : 0) + '%',
@@ -6355,7 +6396,7 @@ class Component extends DCLogic {
       v.tutees = assignees.map((s) => {
         const t = me.role === 'admin' ? db.tutorOf(s.id) : null;
         return {
-          name: s.name, sub: t ? t.name : s.email, checked: !!A.picked[s.id],
+          name: s.name, sub: t ? t.name : s.email, recordOnly: s.recordOnly, checked: !!A.picked[s.id],
           toggle: () => { const A2 = this.state.assign; setAssign({ picked: Object.assign({}, A2.picked, { [s.id]: !A2.picked[s.id] }) }); }
         };
       });
@@ -6521,6 +6562,8 @@ class Component extends DCLogic {
       v.tCopyLabel = AD.tCopied ? 'Copied \u2713' : 'Copy setup link';
       v.tCopySetup = () => this.copyText(this.state.admin.tSetup).then((ok) => setAdmin({ tCopied: ok }));
       v.sName = AD.sName; v.onSName = F('admin', 'sName');
+      v.sRecordOnly = !!AD.sRecordOnly; v.sWithEmail = !AD.sRecordOnly;
+      v.onSRecordOnly = (e) => setAdmin({ sRecordOnly: !!e.target.checked, sMsg: '' });
       v.sEmail = AD.sEmail; v.onSEmail = F('admin', 'sEmail');
       v.sTutor = AD.sTutor; v.onSTutor = F('admin', 'sTutor');
       v.sTutorOpts = [{ id: '', label: 'Link a tutor later' }].concat(db.getUsers().filter((u) => u.role === 'tutor' && u.active)
@@ -6528,13 +6571,16 @@ class Component extends DCLogic {
       v.createStudent = () => {
         const A2 = this.state.admin;
         if (A2.sBusy) return;
-        const email = A2.sEmail.trim().toLowerCase();
+        const email = A2.sEmail.trim().toLowerCase(), recordOnly = !!A2.sRecordOnly;
         if (!A2.sName.trim()) { setAdmin({ sMsg: 'A name is required.' }); return; }
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setAdmin({ sMsg: 'A valid email is required: they sign in with it and their invite goes there.' }); return; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && !recordOnly) { setAdmin({ sMsg: 'A valid email is required: they sign in with it and their invite goes there.' }); return; }
         const nm = A2.sName.trim();
         setAdmin({ sBusy: true, sSetup: '', sCopied: false, sMsg: 'Creating \u201c' + nm + '\u201d\u2026' });
-        db.createUser({ role: 'student', name: nm, email: email, tutorId: A2.sTutor || '' }).then(
-          (out) => setAdmin({ sBusy: false, sName: '', sEmail: '', sSetup: out.setup_link || '', sMsg: 'Tutee ' + madeText(nm, out) }),
+        db.createUser({ role: 'student', name: nm, email: email, recordOnly: recordOnly, tutorId: A2.sTutor || '' }).then(
+          (out) => setAdmin({
+            sBusy: false, sName: '', sEmail: '', sRecordOnly: false, sSetup: out.setup_link || '',
+            sMsg: recordOnly ? 'Tutee \u201c' + nm + '\u201d created, record only.' + (out.warning ? ' ' + out.warning : '') : 'Tutee ' + madeText(nm, out)
+          }),
           (err) => setAdmin({ sBusy: false, sMsg: err.message || 'Could not create that tutee.' })
         );
       };
@@ -6599,6 +6645,13 @@ class Component extends DCLogic {
       // Copy setup link is the main button.
       const mailable = (u) => u.role === 'student' || u.role === 'parent' || !!((db.reminders.prefsOf(u.id) || {}).verified);
       const accountActions = (u) => {
+        if (u.recordOnly) {
+          return {
+            acctLabel: 'No portal login', acctStyle: 'border:1px solid var(--color-neutral-300)', acctDetail: '',
+            canInvite: false, canCopy: false, canReset: false,
+            canAddEmail: u.active, addEmail: () => this.openGiveAccess(u.id)
+          };
+        }
         const now = Date.now(), invited = !u.pinSet && !!u.setupSentAt;
         const expired = !u.pinSet && u.setupExpires && u.setupExpires < now;
         const label = u.pinSet ? 'PIN set' : expired ? 'Invite expired' : invited ? 'Invite sent' : 'Not set up';
@@ -6627,6 +6680,7 @@ class Component extends DCLogic {
             setAdmin({ copied: c });
             return ok;
           })), (ok) => (ok ? 'Setup link for \u201c' + u.name + '\u201d copied' : 'Setup link for \u201c' + u.name + '\u201d ready') + '. It works for 7 days; any earlier link stops working.'),
+          canAddEmail: false,
           canReset: u.active && u.pinSet && u.role !== 'admin',
           resetPin: () => openDialog({
             kicker: 'Reset PIN',
@@ -6649,7 +6703,7 @@ class Component extends DCLogic {
       // without 013 does not flag everyone.
       const setupGaps = (u) => {
         const pr = db.reminders.ready() ? db.reminders.prefsOf(u.id) : null;
-        const gap = db.reminders.ready() && u.active && !(pr && pr.contactEmail && pr.verified);
+        const gap = db.reminders.ready() && u.active && !u.recordOnly && !(pr && pr.contactEmail && pr.verified);
         return {
           noEmail: gap,
           noEmailLabel: pr && (pr.contactEmail || pr.pendingEmail) ? 'Email unverified' : 'No email',
@@ -6666,7 +6720,7 @@ class Component extends DCLogic {
         reactivate: () => {
           setBusy(u.id, true);
           db.setUserActive(u.id, true).then(
-            () => { setBusy(u.id, false); setAdmin({ uMsg: '“' + u.name + '” is active again and can sign in.' }); },
+            () => { setBusy(u.id, false); setAdmin({ uMsg: '“' + u.name + '” is active again' + (u.recordOnly ? '.' : ' and can sign in.') }); },
             (err) => { setBusy(u.id, false); setAdmin({ uMsg: (err && err.message) || 'Could not reactivate that account.' }); }
           );
         }
@@ -6683,12 +6737,19 @@ class Component extends DCLogic {
       });
       // A deactivated tutor is not offered as a new link; one already linked
       // stays visible in that tutee's select, named as deactivated.
-      v.studentRows = db.getUsers().filter((u) => u.role === 'student').map((s) => {
+      const allTutees = db.getUsers().filter((u) => u.role === 'student');
+      const recCount = allTutees.filter((u) => u.recordOnly).length, recOn = !!AD.recFilter;
+      v.recFilterLabel = 'Record only (' + recCount + ')';
+      v.recFilterPressed = recOn ? 'true' : 'false';
+      v.recFilterClass = 'btn rec-filter ' + (recOn ? 'btn-primary' : 'btn-secondary');
+      v.toggleRecFilter = () => setAdmin({ recFilter: !this.state.admin.recFilter });
+      v.noRecRows = recOn && !recCount;
+      v.studentRows = allTutees.filter((u) => !recOn || u.recordOnly).map((s) => {
         const cur = db.tutorOf(s.id);
         const opts = [{ id: '', label: 'Unassigned' }].concat(activeTutors.map((t) => ({ id: t.id, label: t.name })));
         if (cur && !cur.active) opts.push({ id: cur.id, label: cur.name + ' (deactivated)' });
         return Object.assign({
-          name: s.name, email: s.email, tutorId: cur ? cur.id : '', options: opts,
+          name: s.name, email: s.email || '\u2014', recordOnly: s.recordOnly, tutorId: cur ? cur.id : '', options: opts,
           tutorAria: 'Tutor for ' + s.name,
           onLink: (e) => { db.linkStudent(s.id, e.target.value).catch(() => {}); },
           parents: db.getParentsOf(s.id).map((pa) => unlinkChip(pa, s, pa.name)),
@@ -7645,7 +7706,7 @@ class Component extends DCLogic {
       tutees.sort((x, y) => x.name.localeCompare(y.name));
       const picked = FM.tuteeIds.length;
       v.fmTuteeOpts = tutees.map((x) => ({
-        id: x.id, label: x.name + (x.active ? '' : ' (deactivated)'),
+        id: x.id, label: x.name + (x.active ? '' : ' (deactivated)'), recordOnly: x.recordOnly,
         on: FM.tuteeIds.indexOf(x.id) >= 0,
         toggle: (e) => {
           const cur = this.state.calForm.tuteeIds.filter((t) => t !== x.id);
@@ -7771,7 +7832,7 @@ class Component extends DCLogic {
       // Setup warnings. They stay until the gap is closed; there is no dismiss.
       const prefs = RM.ready() ? RM.myPrefs() : null;
       v.hWarnBusy = !!H.warnBusy;
-      v.hWarnEmail = !!prefs && !(prefs.contactEmail && prefs.verified);
+      v.hWarnEmail = !!prefs && !me.recordOnly && !(prefs.contactEmail && prefs.verified);
       const pending = prefs && prefs.pendingEmail;
       v.hWarnEmailSent = v.hWarnEmail && !!pending && !H.changeEmail;
       v.hWarnEmailAsk = v.hWarnEmail && !v.hWarnEmailSent;

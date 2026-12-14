@@ -35,7 +35,7 @@ interface Row extends SetupProfile { pin_set: boolean; setup_token_expires: stri
 async function byToken(admin: Admin, token: string): Promise<Row | 'expired' | null> {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null;
   const { data } = await admin.from('profiles')
-    .select('id, role, display_name, username, email, active, pin_set, setup_token_expires, default_meeting_link')
+    .select('id, role, display_name, username, email, active, record_only, pin_set, setup_token_expires, default_meeting_link')
     .eq('setup_token', await hashToken(token)).maybeSingle();
   if (!data) return null;
   if (!data.setup_token_expires || Date.parse(data.setup_token_expires) < Date.now()) return 'expired';
@@ -48,7 +48,7 @@ async function byBearer(admin: Admin, req: Request): Promise<Row | null> {
   const { data: caller } = await admin.auth.getUser(bearer);
   if (!caller?.user) return null;
   const { data } = await admin.from('profiles')
-    .select('id, role, display_name, username, email, active, pin_set, setup_token_expires, default_meeting_link')
+    .select('id, role, display_name, username, email, active, record_only, pin_set, setup_token_expires, default_meeting_link')
     .eq('id', caller.user.id).maybeSingle();
   return data && data.pin_set === false ? data as Row : null;
 }
@@ -74,6 +74,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!found) return json({ error: token ? 'This setup link is not valid. It may already have been used: try signing in, or use "Forgot PIN".' : 'Nothing to set up for this account.' }, 404);
   const p = found;
   if (!p.active) return json({ error: 'This account has been deactivated. Ask the coordinator.' }, 403);
+  if (p.record_only) return json({ error: 'This account has no portal login. Ask the coordinator.' }, 403);
   if (p.role !== 'tutor' && p.role !== 'tutee' && p.role !== 'parent') return json({ error: 'Admin accounts use a password, not a PIN.' }, 400);
 
   const { data: prefs } = await admin.from('notification_prefs')
@@ -161,7 +162,7 @@ async function forgot(admin: Admin, identifier: string): Promise<Response> {
   const id = identifier.trim().toLowerCase();
   if (!id || id.length > 254) return json({ error: 'Enter your email or username.' }, 400);
   try {
-    const q = admin.from('profiles').select('id, role, display_name, username, email, active, setup_sent_at');
+    const q = admin.from('profiles').select('id, role, display_name, username, email, active, record_only, setup_sent_at');
     const { data } = id.includes('@')
       ? await q.eq('email', id).in('role', ['tutee', 'parent']).maybeSingle()
       : await q.eq('username', id).eq('role', 'tutor').maybeSingle();

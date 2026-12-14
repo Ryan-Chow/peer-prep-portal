@@ -40,7 +40,7 @@ interface Reminder {
   attempts: number;
 }
 type Session = SessionRow;
-interface Person { id: string; display_name: string | null; username: string | null; role: string; active: boolean }
+interface Person { id: string; display_name: string | null; username: string | null; role: string; active: boolean; record_only?: boolean }
 interface Prefs {
   profile_id: string; contact_email: string | null; contact_email_verified_at: string | null; phone: string | null;
   reminder_email: boolean; reminder_sms: boolean; reminder_lead_min: number; last_test_at: string | null;
@@ -69,6 +69,9 @@ async function deliverOne(admin: SupabaseClient, r: Reminder, s: Session | undef
 
   const who = people.get(r.recipient_id);
   if (!who || !who.active) return skip('Recipient deactivated');
+  // reminders_sync queues none for them; this is for a row queued before the
+  // account was made record-only.
+  if (who.record_only) return skip('Record-only student');
   const p = prefsOf.get(r.recipient_id);
   const prefs = { ...DEFAULT_PREFS, ...(p ?? {}) };
   const forTutor = r.recipient_id === s.tutor_id;
@@ -179,7 +182,7 @@ async function deliver(admin: SupabaseClient, list: Reminder[], now: Date) {
   for (const s of sessions.values()) { personIds.add(s.tutor_id); if (s.tutee_id) personIds.add(s.tutee_id); }
   for (const g of groups.values()) for (const m of g) if (m.tutee_id) personIds.add(m.tutee_id);
   const [{ data: pRows, error: pErr }, { data: nRows, error: nErr }] = await Promise.all([
-    admin.from('profiles').select('id, display_name, username, role, active').in('id', [...personIds]),
+    admin.from('profiles').select('id, display_name, username, role, active, record_only').in('id', [...personIds]),
     admin.from('notification_prefs').select('*').in('profile_id', [...new Set(list.map((r) => r.recipient_id))]),
   ]);
   if (pErr) throw new Error('reading profiles: ' + pErr.message);

@@ -12,16 +12,25 @@
 //   tutee_ids      tutors: the complete list of their tutees
 //   contact_email  where reminders go ('' clears it). An admin typing it in
 //                  vouches for it, as for a tutee's login, so it is verified
+//   record_only    tutees (020): true makes them a student kept for sessions
+//                  and billing only, allowed until they have set a PIN; their
+//                  address is replaced by a synthetic one and any setup link
+//                  stops working. false needs a real email in the same call
+//                  and mails them a welcome setup link, so it answers with
+//                  emailed_to, setup_link and maybe a warning
 //   active         false bans the account in auth and marks the profile; true
 //                  undoes both
 // Fields left out are left alone. There is no PIN here: an admin never sets
 // one. "Reset PIN" is create-user's send_setup, which mails a setup link.
 //
 // Deploy:  supabase functions deploy update-user
-// Secrets: TUTOR_EMAIL_DOMAIN, ALLOWED_ORIGIN  (SUPABASE_* are injected)
+// Secrets: TUTOR_EMAIL_DOMAIN, TUTEE_EMAIL_DOMAIN, ALLOWED_ORIGIN, and for the
+//          welcome email RESEND_API_KEY, PORTAL_URL, REMINDER_FROM
+//          (SUPABASE_* are injected)
 
 import { isUuid, json, loadTarget, requireAdmin, TUTOR_EMAIL_DOMAIN } from '../_shared/admin.ts';
-import { isLink } from '../_shared/reminders.ts';
+import { isLink, isSyntheticEmail } from '../_shared/reminders.ts';
+import { emailSetupLink, mintSetupLink, randomPassword, recordOnlyEmail, SetupProfile, WELCOME_TTL_MS } from '../_shared/setup.ts';
 
 // Long enough to mean "until someone lifts it". Supabase has no permanent ban,
 // only a duration, and 'none' is how a ban is lifted.
@@ -50,10 +59,37 @@ Deno.serve(async (req: Request): Promise<Response> => {
     meta.display_name = name;
   }
 
+  if (has('record_only')) {
+    if (typeof body.record_only !== 'boolean') return json({ error: 'record_only must be true or false.' }, 400);
+    if (target.role !== 'tutee') return json({ error: 'Only a tutee can be record only.' }, 400);
+  }
+  const recordOnly = has('record_only') ? body.record_only as boolean : target.record_only;
+  const upgrading = target.record_only && !recordOnly;
+  const downgrading = !target.record_only && recordOnly;
+  if (recordOnly && (has('email') || String(body.contact_email ?? '').trim())) {
+    return json({ error: 'A record-only student has no email. Turn off Record only to add one.' }, 400);
+  }
+  if (downgrading) {
+    if (target.pin_set) return json({ error: 'They have already set a PIN and use the portal, so they cannot be made record only. Deactivate the account instead.' }, 409);
+    // Whatever could still let them in goes: the address, the password, and
+    // the link in their inbox.
+    const email = recordOnlyEmail(String(profilePatch.display_name ?? target.display_name ?? ''));
+    Object.assign(authPatch, { email, email_confirm: true, password: randomPassword() });
+    Object.assign(profilePatch, { email, record_only: true, setup_token: null, setup_token_expires: null, setup_sent_at: null });
+    meta.record_only = true;
+  }
+  if (upgrading) {
+    if (!String(body.email ?? '').trim()) return json({ error: 'Add an email to give them portal access: it is how they sign in and where their invite goes.' }, 400);
+    if (!(has('active') ? body.active === true : target.active)) return json({ error: 'That account is deactivated. Reactivate it first.' }, 400);
+    profilePatch.record_only = false;
+    meta.record_only = false;
+  }
+
   if (has('email')) {
     if (target.role !== 'tutee' && target.role !== 'parent') return json({ error: 'Only tutees and parents sign in with an email address.' }, 400);
     const email = String(body.email ?? '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'A valid email is required.' }, 400);
+    if (isSyntheticEmail(email)) return json({ error: 'That is a made-up sign-in address, not an inbox. Use an address they read.' }, 400);
     if (email !== (target.email ?? '').toLowerCase()) {
       authPatch.email = email;
       authPatch.email_confirm = true;
@@ -109,11 +145,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (has('contact_email')) {
     const c = String(body.contact_email ?? '').trim().toLowerCase();
     if (c && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) return json({ error: 'Enter a valid contact email, or leave it blank.' }, 400);
-    if (c.endsWith('@' + TUTOR_EMAIL_DOMAIN.toLowerCase())) {
-      return json({ error: 'That is a tutor sign-in address, not an inbox. Use an address they read.' }, 400);
+    if (isSyntheticEmail(c)) {
+      return json({ error: 'That is a made-up sign-in address, not an inbox. Use an address they read.' }, 400);
     }
     contactEmail = c || null;
   }
+
+  // A record-only student had none, so the new sign-in address becomes it, as
+  // for a new tutee; made record only, they lose it.
+  if (upgrading && !contactEmail) contactEmail = String(body.email).trim().toLowerCase();
+  if (downgrading) contactEmail = null;
 
   let tutorLink: string | null | undefined;
   if (has('tutor_id')) {
@@ -208,6 +249,33 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const ins = await admin.from('tutor_tutees').insert(add.map((tutee_id) => ({ tutor_id: target.id, tutee_id })));
       if (ins.error) return json({ error: 'Saved, but linking tutees failed: ' + ins.error.message }, 500);
     }
+  }
+
+  // What was queued or recorded for them while they had an address. Their
+  // invites go too, so an upgrade later starts them afresh.
+  if (downgrading) {
+    const [rem, inv] = await Promise.all([
+      admin.from('session_reminders').delete().eq('recipient_id', target.id).in('status', ['pending', 'failed']),
+      admin.from('session_invites').delete().eq('recipient_id', target.id),
+    ]);
+    const failed = rem.error ?? inv.error;
+    if (failed) return json({ error: 'Saved, but clearing their queued mail failed: ' + failed.message }, 500);
+  }
+
+  if (upgrading) {
+    const out: Record<string, unknown> = { id: target.id, setup_link: null, expires: null, emailed_to: null };
+    try {
+      const email = String(body.email).trim().toLowerCase();
+      const { link, expires } = await mintSetupLink(admin, target.id, WELCOME_TTL_MS);
+      Object.assign(out, { setup_link: link, expires });
+      const p: SetupProfile = { ...target, ...profilePatch, email, record_only: false };
+      const res = await emailSetupLink(admin, p, email, link, 'welcome', expires);
+      if (res.ok) out.emailed_to = email;
+      else out.warning = 'Saved, but the invite email did not send (' + (res.error ?? 'unknown error') + '). Use Resend invite or Copy setup link.';
+    } catch (e) {
+      out.warning = 'Saved, but no invite was sent (' + (e instanceof Error ? e.message : String(e)) + '). Use Resend invite.';
+    }
+    return json(out, out.warning ? 207 : 200);
   }
 
   return json({ id: target.id }, 200);
